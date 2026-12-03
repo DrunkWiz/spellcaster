@@ -1,11 +1,12 @@
 /*
- * HUD palette, checked against WCAG 2.2 AA (4.5:1 normal text). Panels are
- * near-opaque, so the background behind text is effectively --panel:
- *   --ink   #effff4 on --panel #07110c  ≈ 18.6:1
- *   --muted #b7e6c8 on --panel          ≈ 13.0:1
- *   --gold  #ffe066 on --panel          ≈ 15.4:1
- *   --ink on --btn #1c3a2a              ≈ 11.6:1
- *   --ink on --danger #5c1f4a           ≈ 11.9:1
+ * HUD palette, checked against WCAG 2.2 AA (4.5:1 normal text) by
+ * tests/ui/contrast.test.ts, which also checks the worst case of a 90% panel
+ * over a white background. On the opaque panel:
+ *   --ink   #effff4 on --panel #07110c  18.5:1
+ *   --muted #b7e6c8 on --panel          13.9:1
+ *   --gold  #ffe066 on --panel          14.7:1
+ *   --ink on --btn #1c3a2a              12.0:1
+ *   --ink on --danger #5c1f4a           11.6:1
  */
 :root {
   --panel: #07110c;

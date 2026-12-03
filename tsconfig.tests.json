@@ -1,0 +1,17 @@
+{
+  "//": "Tests run in Node (Vitest). They get Node types but no DOM or chrome types, so tests cannot touch browser APIs.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["tests", "src/core"]
+}

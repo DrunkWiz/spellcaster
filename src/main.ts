@@ -18,7 +18,7 @@ import { CameraError, startCamera, stopCamera, toView, viewTransform, watchCamer
 import { Hud, POSE_NAMES } from './shell/hud';
 import { isBroadcast, send, type GhostTab } from './shell/messages';
 import { PointerControl } from './shell/pointer';
-import { renderScene, type GhostView } from './shell/render';
+import { burst, renderScene, type GhostView } from './shell/render';
 import { Sound } from './shell/sound';
 import { createTracker, type Tracker } from './shell/tracker';
 
@@ -51,15 +51,40 @@ const pending = new Set<string>();
 const favicons = new Map<string, HTMLImageElement>();
 const sound = new Sound();
 
+// Display state for animation (shell only; the core layout stays pure).
+interface Shown {
+  cx: number;
+  cy: number;
+  w: number;
+}
+interface Flight {
+  readonly ghost: GhostView;
+  readonly kind: 'banish' | 'jar';
+  readonly start: number;
+  readonly from: Point;
+  readonly to: Point;
+}
+const shown = new Map<string, Shown>();
+const appearAt = new Map<string, number>();
+let knownIds: Set<string> | null = null;
+let flights: Flight[] = [];
+let lastViews = new Map<string, GhostView>();
+let displayBoxes: { id: string; box: Rect }[] = [];
+const BANISH_MS = 650;
+const JAR_MS = 700;
+const APPEAR_MS = 600;
+
 const world: World = {
   hitTest: (p) => hitTest(p),
   inJar: (p) => inJar(p),
 };
 
+/** Hit-tests where ghosts are drawn (eased positions), falling back to layout slots on the first frame. */
 function hitTest(p: Point): string | null {
   const pad = 8;
-  for (let i = slots.length - 1; i >= 0; i--) {
-    const s = slots[i] as GhostSlot;
+  const boxes = displayBoxes.length > 0 ? displayBoxes : slots;
+  for (let i = boxes.length - 1; i >= 0; i--) {
+    const s = boxes[i] as { id: string; box: Rect };
     const b = s.box;
     if (pointInRect(p, { x: b.x - pad, y: b.y - pad, w: b.w + 2 * pad, h: b.h + 2 * pad })) return s.id;
   }
@@ -126,6 +151,9 @@ async function refreshTabs(): Promise<void> {
     }
     tabs = [...res.tabs].sort((a, b) => a.index - b.index);
     tabsById = new Map(tabs.map((t) => [String(t.id), t]));
+    const ids = new Set(tabsById.keys());
+    if (knownIds) for (const id of ids) if (!knownIds.has(id)) appearAt.set(id, performance.now());
+    knownIds = ids;
     for (const id of [pointer.selected, pointer.drag?.id]) if (id && !tabsById.has(id)) pointer.forget(id);
     if (ix.heldId && !tabsById.has(ix.heldId)) ix = cancelHold(ix).state;
     if (pointer.selected) hud.setSelection(tabsById.get(pointer.selected)?.title ?? null);
@@ -149,17 +177,33 @@ function visibleTabs(): GhostTab[] {
 
 // ---------- Actions ----------
 
-async function perform(kind: ActionKind, id: string): Promise<void> {
+async function perform(kind: ActionKind, id: string, dir: Point = { x: 0, y: -1 }): Promise<void> {
   const tab = tabsById.get(id);
   if (!tab || pending.has(id) || windowId === null) return;
   pending.add(id);
   pointer.forget(id);
+  const view = lastViews.get(id);
+  let flight: Flight | null = null;
+  if (view && !reducedMotion) {
+    const from = { x: view.cx, y: view.cy };
+    const len = Math.hypot(dir.x, dir.y) || 1;
+    const reach = Math.max(cssW, cssH) * 1.1;
+    const to =
+      kind === 'banish'
+        ? { x: from.x + (dir.x / len) * reach, y: from.y + (dir.y / len) * reach }
+        : { x: jar.x + jar.w / 2, y: jar.y + jar.h * 0.6 };
+    flight = { ghost: { ...view, held: false }, kind, start: performance.now(), from, to };
+    flights.push(flight);
+    if (kind === 'banish') burst(from.x, from.y, 'banish', reducedMotion);
+  }
   const now = Date.now();
   const ageMs = tabAgeMs(tab.lastAccessed, now);
   const level = rotLevel(tab.lastAccessed, now);
   const res = await send({ type: kind, windowId, tabId: tab.id });
   pending.delete(id);
   if (!res.ok) {
+    if (flight) flights = flights.filter((f) => f !== flight);
+    appearAt.set(id, performance.now()); // Float back in.
     sound.play('error');
     hud.toast(res.error);
     void refreshTabs();
@@ -178,6 +222,7 @@ async function perform(kind: ActionKind, id: string): Promise<void> {
   tabsById.delete(id);
   hud.setScore(score);
   sound.play(kind);
+  if (kind === 'jar') burst(jar.x + jar.w / 2, jar.y + jar.h * 0.3, 'jar', reducedMotion);
   const verb = kind === 'banish' ? 'Banished' : 'Jarred';
   hud.announce(`${verb} ${tab.title}. +${ECTOPLASM[level]} ectoplasm. Undo with a fist or Ctrl+Z.`);
   void refreshTabs();
@@ -206,6 +251,7 @@ async function performUndo(): Promise<void> {
   if (res.ok) {
     score = undoLast(score).score;
     sound.play('undo');
+    burst(cssW / 2, cssH * 0.8, 'undo', reducedMotion);
     hud.announce(`${entry.title} returned. -${entry.ectoplasm} ectoplasm.`);
   } else {
     score = dropLast(score).score;
@@ -222,7 +268,7 @@ function togglePause(): void {
   sound.play('pause');
 }
 
-function handleEvents(events: readonly InteractionEvent[]): void {
+function handleEvents(events: readonly InteractionEvent[], flickDir: Point): void {
   for (const e of events) {
     switch (e.type) {
       case 'grab':
@@ -230,8 +276,10 @@ function handleEvents(events: readonly InteractionEvent[]): void {
         else sound.play('grab');
         break;
       case 'banish':
+        void perform('banish', e.id, flickDir);
+        break;
       case 'jar':
-        void perform(e.type, e.id);
+        void perform('jar', e.id);
         break;
       case 'undo':
         void performUndo();
@@ -326,6 +374,7 @@ function sigilFor(tab: GhostTab): string {
 }
 
 let trackerErrors = 0;
+let lastFrameMs = performance.now();
 
 function updateHudText(): void {
   if (!cameraOn) {
@@ -382,9 +431,14 @@ function frame(): void {
       const raw = tracker.detect(video, perfNow);
       if (raw !== undefined) {
         const hand = raw ? { landmarks: toView(transform, raw.landmarks), confidence: raw.confidence } : null;
+        // Flick direction comes from the palm trail before the release clears it.
+        const trail = ix.samples;
         const r = step(ix, { nowMs: perfNow, hand }, world);
         ix = r.state;
-        handleEvents(r.events);
+        const a = trail[0];
+        const b = trail[trail.length - 1];
+        const dir = a && b && (a.x !== b.x || a.y !== b.y) ? { x: b.x - a.x, y: b.y - a.y } : { x: 0, y: -1 };
+        handleEvents(r.events, dir);
       }
       trackerErrors = 0;
     } catch (e) {
@@ -395,39 +449,79 @@ function frame(): void {
     }
   }
 
+  const dtMs = Math.max(0, perfNow - lastFrameMs);
+  lastFrameMs = perfNow;
+  const ease = reducedMotion ? 1 : Math.min(1, dtMs / 140);
   const drag = pointer.drag;
+  const live = new Set<string>();
+  const boxes: { id: string; box: Rect }[] = [];
   const ghosts: GhostView[] = slots.map((s) => {
+    live.add(s.id);
     const tab = tabsById.get(s.id) as GhostTab;
     const age = tabAgeMs(tab.lastAccessed, wallNow);
     const rot = rotLevel(tab.lastAccessed, wallNow);
+    // Ease toward the layout slot so ghosts glide when others leave.
+    const target = { cx: s.box.x + s.box.w / 2, cy: s.box.y + s.box.w / 2, w: s.box.w };
+    let pos = shown.get(s.id);
+    if (!pos) {
+      pos = { ...target };
+      shown.set(s.id, pos);
+    } else {
+      pos.cx += (target.cx - pos.cx) * ease;
+      pos.cy += (target.cy - pos.cy) * ease;
+      pos.w += (target.w - pos.w) * ease;
+    }
     const heldAt =
       ix.heldId === s.id && ix.heldPoint ? ix.heldPoint : drag?.id === s.id && drag.moved ? drag.at : null;
+    const born = appearAt.get(s.id);
+    const appear = reducedMotion || born === undefined ? 1 : Math.min(1, (perfNow - born) / APPEAR_MS);
+    if (born !== undefined && appear >= 1) appearAt.delete(s.id);
+    boxes.push({ id: s.id, box: { x: pos.cx - pos.w / 2, y: pos.cy - pos.w / 2, w: pos.w, h: s.box.h } });
     return {
       id: s.id,
       label: truncateTitle(tab.title),
       tag: Number.isFinite(age) ? `${rot} · ${formatAge(age)}` : `${rot} · age unknown`,
       rot,
-      box: s.box,
+      cx: heldAt ? heldAt.x : pos.cx,
+      cy: heldAt ? heldAt.y : pos.cy,
+      w: pos.w,
       favicon: faviconImage(tab.favIconUrl),
       sigil: sigilFor(tab),
       seed: hashString(s.id),
       selected: pointer.selected === s.id,
       hovered: ix.hoverId === s.id,
-      heldAt,
+      held: heldAt !== null,
+      appear,
     };
   });
+  displayBoxes = boxes;
+  for (const id of shown.keys()) if (!live.has(id)) shown.delete(id);
+  lastViews = new Map(ghosts.map((g) => [g.id, g]));
+
+  flights = flights.filter((f) => perfNow - f.start < (f.kind === 'banish' ? BANISH_MS : JAR_MS));
+  const departures = flights.map((f) => ({
+    ghost: f.ghost,
+    kind: f.kind,
+    from: f.from,
+    to: f.to,
+    t: (perfNow - f.start) / (f.kind === 'banish' ? BANISH_MS : JAR_MS),
+  }));
 
   renderScene(ctx, {
     w: vp.w,
     h: vp.h,
     nowMs: perfNow,
+    dtMs,
     reducedMotion,
     feed: transform ? { video, transform } : null,
     ghosts,
+    departures,
     jar,
     jarHot: (ix.phase === 'holding' && ix.overJar) || (!!drag?.moved && inJar(drag.at)),
+    jarCount: score.jarred,
     reticle: cameraOn ? ix.reticle : null,
     beamFrom: cameraOn ? ix.beamFrom : null,
+    locked: ix.hoverId !== null,
     holding: ix.phase === 'holding',
     paused: ix.paused,
   });
