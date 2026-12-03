@@ -25,15 +25,15 @@ phase 3) before any visual polish. Commit and push to `main` after each phase.
 
 ## Phase 3: End-to-end demo (functional visuals)
 
-- [ ] 3.1 `background.ts`: open or focus the console, `listTabs`, `banish`, `jar`, `undo`, sender validation, protected-tab re-checks, `tabsChanged` broadcast. _Req 1, 6, 9_
-- [ ] 3.2 `shell/messages.ts`: protocol types, validators, `send()`. _Req 6.5_
-- [ ] 3.3 `shell/camera.ts`: start and stop the camera, error mapping, the one mirror, cover-fit transform. _Req 4.1, 4.2, 4.4_
-- [ ] 3.4 `shell/tracker.ts`: HandLandmarker from the extension origin, GPU with CPU fallback. _Req 5.1, 9.3_
-- [ ] 3.5 `shell/render.ts` (basic): tinted video, simple ghosts with labels and rot tags, jar, reticle and beam. _Req 2, 3.4, 4.1_
-- [ ] 3.6 `shell/hud.ts` and `console.html`: gesture name, score, privacy line, Banish, Jar, Pause, End, summary, camera help panel. _Req 4.3, 4.4, 7_
-- [ ] 3.7 `shell/pointer.ts`: click to select, drag to jar, buttons, Ctrl/Cmd+Z, arrow keys and Delete. _Req 8.1_
-- [ ] 3.8 `main.ts`: wire the frame loop, events, background calls, score and refresh. _Req 5, 7.3_
-- [ ] 3.9 Build and smoke-test: build passes, manifest valid, no remote URLs in `dist`. Commit "Phase 3: end-to-end demo".
+- [x] 3.1 `background.ts`: open or focus the console, `listTabs`, `banish`, `jar`, `undo`, sender validation, protected-tab re-checks, `tabsChanged` broadcast. _Req 1, 6, 9_
+- [x] 3.2 `shell/messages.ts`: protocol types, validators, `send()`. _Req 6.5_
+- [x] 3.3 `shell/camera.ts`: start and stop the camera, error mapping, the one mirror, cover-fit transform. _Req 4.1, 4.2, 4.4_
+- [x] 3.4 `shell/tracker.ts`: HandLandmarker from the extension origin, GPU with CPU fallback. _Req 5.1, 9.3_
+- [x] 3.5 `shell/render.ts` (basic): tinted video, simple ghosts with labels and rot tags, jar, reticle and beam. _Req 2, 3.4, 4.1_
+- [x] 3.6 `shell/hud.ts` and `console.html`: gesture name, score, privacy line, Banish, Jar, Pause, End, summary, camera help panel. _Req 4.3, 4.4, 7_
+- [x] 3.7 `shell/pointer.ts`: click to select, drag to jar, buttons, Ctrl/Cmd+Z, arrow keys and Delete. _Req 8.1_
+- [x] 3.8 `main.ts`: wire the frame loop, events, background calls, score and refresh. _Req 5, 7.3_
+- [x] 3.9 Build and smoke-test: build passes, manifest valid, no remote URLs in `dist`. Commit "Phase 3: end-to-end demo".
 
 ## Phase 4: Haunted UI polish
 

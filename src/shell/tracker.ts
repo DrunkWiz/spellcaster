@@ -1,0 +1,64 @@
+// MediaPipe HandLandmarker, loaded entirely from the extension origin.
+// WASM: public/mediapipe/wasm (copied from node_modules at build time).
+// Model: public/mediapipe/hand_landmarker.task (committed).
+
+import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
+import { MIN_CONFIDENCE } from '../core/interaction';
+
+export interface RawHand {
+  /** 21 landmarks normalised to the (unmirrored) video frame. */
+  readonly landmarks: readonly { x: number; y: number; z: number }[];
+  readonly confidence: number;
+}
+
+export interface Tracker {
+  readonly delegate: 'GPU' | 'CPU';
+  /** Runs detection if the video has a new frame. Returns undefined when there was no new frame. */
+  detect(video: HTMLVideoElement, nowMs: number): RawHand | null | undefined;
+  close(): void;
+}
+
+async function create(delegate: 'GPU' | 'CPU'): Promise<HandLandmarker> {
+  const fileset = await FilesetResolver.forVisionTasks(chrome.runtime.getURL('mediapipe/wasm'), false);
+  return HandLandmarker.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: chrome.runtime.getURL('mediapipe/hand_landmarker.task'), delegate },
+    runningMode: 'VIDEO',
+    numHands: 1,
+    minHandDetectionConfidence: MIN_CONFIDENCE,
+    minHandPresenceConfidence: MIN_CONFIDENCE,
+    minTrackingConfidence: MIN_CONFIDENCE,
+  });
+}
+
+export async function createTracker(): Promise<Tracker> {
+  let landmarker: HandLandmarker;
+  let delegate: 'GPU' | 'CPU' = 'GPU';
+  try {
+    landmarker = await create('GPU');
+  } catch (e) {
+    console.warn('Spellcaster: GPU delegate unavailable, using CPU.', e);
+    delegate = 'CPU';
+    landmarker = await create('CPU');
+  }
+  let lastVideoTime = -1;
+  let lastTs = 0;
+  return {
+    delegate,
+    detect(video, nowMs) {
+      if (video.readyState < 2 || video.videoWidth === 0) return undefined;
+      if (video.currentTime === lastVideoTime) return undefined;
+      lastVideoTime = video.currentTime;
+      const ts = Math.max(lastTs + 1, Math.round(nowMs)); // Timestamps must strictly increase.
+      lastTs = ts;
+      const result = landmarker.detectForVideo(video, ts);
+      const lm = result.landmarks[0];
+      if (!lm || lm.length === 0) return null;
+      // Handedness score is the per-hand confidence MediaPipe exposes.
+      const confidence = result.handedness[0]?.[0]?.score ?? 0;
+      return { landmarks: lm, confidence };
+    },
+    close() {
+      landmarker.close();
+    },
+  };
+}

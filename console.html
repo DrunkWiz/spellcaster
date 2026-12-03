@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spellcaster console</title>
+    <link rel="icon" href="/icons/icon32.png" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <canvas
+      id="scene"
+      tabindex="0"
+      aria-label="Ghost field. Each ghost is an open tab. Arrow keys select a ghost, Delete banishes it, J puts it in the jar, Ctrl+Z undoes."
+    ></canvas>
+    <video id="cam" playsinline muted hidden></video>
+
+    <header class="hud hud-top">
+      <div class="brand">
+        <h1>Spellcaster</h1>
+        <p class="tagline">Banish the tabs that haunt you</p>
+      </div>
+      <div class="readout" aria-live="polite">
+        <span class="readout-label">Gesture</span>
+        <span id="gesture" class="readout-value">Starting…</span>
+        <span id="status" class="status"></span>
+      </div>
+      <dl class="score" aria-label="Score">
+        <div><dt>Souls banished</dt><dd id="score-banished">0</dd></div>
+        <div><dt>Souls jarred</dt><dd id="score-jarred">0</dd></div>
+        <div><dt>Ectoplasm</dt><dd id="score-ecto">0</dd></div>
+      </dl>
+      <details id="spellbook" class="spellbook">
+      <summary>Spellbook</summary>
+      <div class="spellbook-body">
+      <table>
+        <tbody>
+          <tr><th scope="row">Point</th><td>Aim the beam</td></tr>
+          <tr><th scope="row">Pinch</th><td>Grab a ghost</td></tr>
+          <tr><th scope="row">Flick and let go</th><td>Banish (close tab)</td></tr>
+          <tr><th scope="row">Let go over jar</th><td>Jar (bookmark, close)</td></tr>
+          <tr><th scope="row">Fist, 0.6 s</th><td>Undo</td></tr>
+          <tr><th scope="row">Open palm, 1 s</th><td>Pause / resume</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">Mouse: click a ghost, drag it to the jar, or use the buttons. Keys: arrows select, Delete banishes, J jars, Ctrl+Z undoes.</p>
+      </div>
+      </details>
+    </header>
+
+    <footer class="hud hud-bottom">
+      <p class="privacy"><span aria-hidden="true">🔒</span> Video never leaves this device.</p>
+      <p id="selection" class="selection">No ghost selected</p>
+      <div class="buttons">
+        <button id="btn-banish" type="button" class="danger" disabled>Banish</button>
+        <button id="btn-jar" type="button" disabled>Jar</button>
+        <button id="btn-undo" type="button" disabled>Undo</button>
+        <button id="btn-pause" type="button" aria-pressed="false">Pause</button>
+        <button id="btn-sound" type="button" aria-pressed="true">Sound on</button>
+        <button id="btn-end" type="button">End</button>
+      </div>
+    </footer>
+
+    <section id="camera-help" class="hud panel" hidden aria-labelledby="camera-help-title">
+      <h2 id="camera-help-title">The mirror is dark</h2>
+      <p id="camera-help-reason"></p>
+      <ol id="camera-help-steps">
+        <li>Click the camera icon (or the site-settings icon) in the address bar.</li>
+        <li>Set <strong>Camera</strong> to <strong>Allow</strong> for Spellcaster.</li>
+        <li>Press <strong>Try again</strong>.</li>
+      </ol>
+      <p>You can also open <code>chrome://settings/content/camera</code> and move Spellcaster to <em>Allowed</em>. The camera feed is processed on this device only.</p>
+      <p>Until then, every spell still works with the mouse and keyboard.</p>
+      <div class="buttons">
+        <button id="btn-retry" type="button">Try again</button>
+        <button id="btn-dismiss" type="button">Use the mouse</button>
+      </div>
+    </section>
+
+    <dialog id="summary" aria-labelledby="summary-title">
+      <h2 id="summary-title">The hunt is over</h2>
+      <dl>
+        <div><dt>Tabs cleared</dt><dd id="sum-cleared">0</dd></div>
+        <div><dt>Oldest tab cleared</dt><dd id="sum-oldest">None</dd></div>
+        <div><dt>Ectoplasm collected</dt><dd id="sum-ecto">0</dd></div>
+      </dl>
+      <p class="hint">The camera is off.</p>
+      <form method="dialog" class="buttons">
+        <button id="btn-again" value="again" type="submit">Hunt again</button>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="alert" hidden></div>
+    <div id="announce" class="sr-only" aria-live="polite"></div>
+  </body>
+</html>

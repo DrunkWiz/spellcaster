@@ -9,7 +9,7 @@
   "scripts": {
     "copy:mediapipe": "node scripts/copy-mediapipe.mjs",
     "prebuild": "npm run copy:mediapipe",
-    "build": "npm run typecheck && vite build",
+    "build": "npm run typecheck && vite build && node scripts/check-dist.mjs",
     "dev": "npm run copy:mediapipe && vite build --watch --mode development",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.core.json --noEmit",
     "test": "vitest run",
