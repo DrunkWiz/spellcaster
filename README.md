@@ -1,0 +1,241 @@
+# Spellcaster
+
+**A gesture-controlled, haunted tab cleaner for Chrome.** Every open tab is a
+ghost floating over your own mirrored webcam feed. Point to aim, pinch to grab,
+flick to banish a tab, or drop it in the jar to bookmark it first. A fist undoes
+the last action.
+
+Built for **Kiroween 2026**, Costume Contest category. The costume does real
+work: how rotten a ghost looks tells you how long it has been since you used
+that tab, so the creepiest ghosts are the ones worth closing.
+
+![The Spellcaster console: ghosts at four rot levels over the tinted feed, the HUD, and the spirit jar](docs/console.png)
+
+*The screenshot uses Chromium's fake camera, and test data supplies the tab
+ages so that all four rot levels appear.*
+
+Video never leaves this device.
+
+---
+
+## Install (Load unpacked)
+
+You need Node.js 22+ and Chrome 121+ (Chrome 121 added `tab.lastAccessed`).
+
+```bash
+git clone https://github.com/DrunkWiz/spellcaster.git
+cd spellcaster
+npm ci
+npm run build        # type-checks, builds dist/, verifies the manifest and no remote URLs
+```
+
+1. Open `chrome://extensions` and turn on **Developer mode** (top right).
+2. Click **Load unpacked** and choose the `dist/` folder.
+3. Pin Spellcaster from the puzzle-piece menu, then click its icon. The
+   console opens as a new tab in that window. Clicking again focuses the same
+   console instead of opening another one.
+4. Allow the camera when Chrome asks. If you block it, the console explains
+   how to allow it, and every action still works with the mouse and keyboard.
+
+For development, `npm run dev` rebuilds `dist/` on every change. Press the
+reload button on the extension card afterwards.
+
+## Gestures
+
+Use one hand, held up in front of the camera.
+
+| Gesture | How | What it does |
+|---|---|---|
+| **Point** | Index finger out, other fingers curled | Moves the aim reticle. A beam comes from your fingertip, and ghosts' eyes follow it. |
+| **Pinch** | Thumb tip to index tip | Grabs the ghost under the reticle (or the one you aimed at in the last 0.4 s). |
+| **Flick** | Release the pinch while moving faster than 1.2 palm-widths per second | **Banish**: closes the tab. |
+| **Drop in jar** | Release the pinch over the jar (bottom right) | **Jar**: bookmarks the tab into a folder called *Spellcaster Jar* (created if missing), then closes it. |
+| **Slow release** | Release anywhere else, slowly | Nothing. The ghost floats back. |
+| **Fist** | Hold for 0.6 s | **Undo** the last banish or jar. The tab comes back through `chrome.sessions.restore`, and a jarred bookmark is removed. |
+| **Open palm** | Hold for 1 s | Pause or resume tracking. |
+
+Details:
+- All distances are measured in palm sizes (wrist to the middle-finger
+  knuckle), so they work at any distance from the camera.
+- The pinch engages below 0.25 and only releases above 0.35, so it doesn't
+  flicker at the threshold.
+- Frames with hand confidence below 0.7 are ignored.
+- If no hand is seen for 1 s, the HUD shows **Tracking lost** and drops any
+  held ghost without acting on it.
+- If you release over the jar while moving fast, jar wins over flick, because
+  it is the gentler action.
+
+## Mouse and keyboard
+
+| Input | What it does |
+|---|---|
+| Click a ghost | Select it |
+| Drag a ghost onto the jar | Jar it |
+| **Banish** / **Jar** buttons | Act on the selected ghost |
+| **Undo** button, Ctrl+Z, ⌘Z | Undo |
+| **Pause** button | Pause or resume gesture tracking |
+| Arrow keys (with the ghost field focused) | Cycle the selection |
+| Delete / Backspace | Banish the selected ghost |
+| J | Jar the selected ghost |
+| **End** | Stop the camera and show the summary |
+
+## Rot
+
+| Last used | Level | Looks like | Ectoplasm |
+|---|---|---|---|
+| under 1 hour | fresh | smooth, glowing, bright eyes | 1 |
+| under 1 day | stale | sagging, droopy eyelids, drips | 2 |
+| under 3 days | rotting | jagged hem, holes, stitches, crooked mouth | 3 |
+| 3 days or more | dead | tattered, X eyes, crawlies, flickers | 5 |
+
+Rot never relies on colour alone. Each level has a different silhouette and
+face, and every ghost carries a text tag such as `rotting · 2 d`. With
+`prefers-reduced-motion`, ghosts stop drifting and dead ghosts stop
+flickering.
+
+**Never touched:** pinned tabs, tabs playing audio, and the console itself
+get no ghost. The background re-checks all three, plus the window, right
+before every close.
+
+The HUD shows the current gesture, souls banished, souls jarred and
+ectoplasm. Undo subtracts exactly what the action added. **End** shows tabs
+cleared, the oldest tab cleared and its age, and the ectoplasm total.
+
+## Privacy guarantee
+
+**Video never leaves this device.** In fact Spellcaster makes no network
+requests at all, and the build enforces this in several layers:
+
+- **On-device tracking.** MediaPipe HandLandmarker runs as WebAssembly inside
+  the console page. The WASM runtime and the model are bundled in the
+  extension and loaded from its own `chrome-extension://` origin. Nothing is
+  loaded from a CDN.
+- **Browser-enforced CSP.** The extension page policy is `script-src 'self'
+  'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data:; …`, so the page
+  cannot open connections to anywhere else.
+- **MediaPipe metrics disabled.** The MediaPipe Tasks library includes a
+  usage-metrics uploader that sends to a Google endpoint. It sends performance
+  statistics, not video, but it is still a network call. Spellcaster blocks it
+  three ways:
+  1. The build replaces the endpoint with an inert URL.
+  2. `src/shell/netguard.ts` refuses any `fetch`, XHR or beacon to a different
+     origin.
+  3. The CSP blocks it.
+- **Checked on every build.** `scripts/check-dist.mjs` fails the build if any
+  remote URL appears in the output, if the permissions differ from `tabs`,
+  `sessions` and `bookmarks`, or if host permissions or content scripts sneak in.
+- **Minimal permissions.** `tabs` (titles and last-used times), `sessions`
+  (undo) and `bookmarks` (the jar). There are no host permissions and no
+  content scripts, so Spellcaster cannot read or change any web page.
+- **Remote favicons are not loaded**, because loading them would be a network
+  request. Inline (`data:`) favicons are shown. Otherwise the ghost wears a
+  generated sigil with the site's initial.
+- **End stops the camera.** Video frames are never stored or recorded.
+
+## How it's built
+
+```
+src/background.ts   service worker: the only code that calls chrome.tabs / bookmarks / sessions
+src/main.ts         console page: frame loop and wiring
+src/core/           pure functions, no browser APIs, time passed in as nowMs
+  gestures.ts       21 landmarks → point / pinch / fist / palm / none
+  hysteresis.ts     pinch band (0.25 / 0.35)
+  rot.ts            lastAccessed → fresh / stale / rotting / dead, ectoplasm
+  layout.ts         grid layout with drift, jar and play area, title truncation
+  interaction.ts    idle → aiming → holding state machine → events
+  score.ts          record / undo / summary
+src/shell/          side effects
+  camera.ts         getUserMedia and the ONE place x is mirrored
+  tracker.ts        MediaPipe HandLandmarker from the extension origin
+  render.ts         Canvas 2D: feed treatment, procedural ghosts, jar, beam
+  hud.ts, pointer.ts, sound.ts, messages.ts, netguard.ts
+```
+
+There is no UI framework: TypeScript, Vite and Canvas 2D only. Sounds are
+synthesised with Web Audio at runtime, and all art is procedural. See
+[CREDITS.md](CREDITS.md).
+
+## How Kiro was used
+
+**Spec.** `.kiro/specs/spellcaster/` holds `requirements.md` (numbered
+requirements with acceptance criteria), `design.md` (architecture, every core
+module's algorithm, the state machine and the testing strategy) and
+`tasks.md`. The tasks were ordered so that a working end-to-end demo was
+committed (phase 3) before any visual polish (phase 4), with one commit per
+phase. The spec also records the decisions the brief didn't settle:
+- Jar beats flick.
+- Undoing a jar also removes its bookmark.
+- Unknown tab ages count as fresh.
+- Remote favicons are replaced by sigils.
+
+**Steering.** `.kiro/steering/product.md`, `tech.md` and `structure.md` are
+always included. They hold the rules that must survive every change:
+- protected tabs
+- the exact gesture thresholds
+- the permission list and CSP
+- "only background.ts calls chrome.tabs/bookmarks/sessions"
+- pure core / thin shell
+- mirror x once
+- no franchise references
+
+**Hooks.** `.kiro/hooks/` contains three agent hooks that fire when a file is
+saved or created:
+
+| Hook | Fires on | Runs |
+|---|---|---|
+| `core-tests-on-change.json` | `src/core/**`, `tests/core/**` | `npm run test:core` (the Vitest + fast-check suite) |
+| `core-purity-check.json` | `src/core/**` | `npm run check:purity`: compiles `src/core` with no DOM or chrome types, then rejects `chrome.*`, browser globals, `Date.now`, `performance`, timers and `Math.random` (core uses a seeded PRNG) |
+| `trademark-scan.json` | `console.html`, `README.md`, `CREDITS.md`, `src/**`, `public/**`, `assets/**` | `npm run check:trademarks`: scans UI copy, docs and asset names for third-party franchise names |
+
+**Property-based tests.** `tests/core/` uses fast-check:
+- **Classifier invariance.** Translating, uniformly scaling or mirroring a hand
+  never changes the result. Coordinates are generated on a dyadic grid with
+  power-of-two scales, so the transformed hands produce bit-identical ratios,
+  and the test can demand exact equality, not "close enough". A second property
+  checks that canonical poses survive realistic rotation, scale and position.
+- **Invalid input.** Short arrays, long arrays, NaN or infinite coordinates, and
+  arbitrary junk all give `none`.
+- **Pinch hysteresis.** For any distance in [0.25, 0.35], and for any sequence
+  of in-band distances, the pinch state never changes.
+- **Rot.** Rot is total (every input, including NaN, ±∞ and missing values,
+  gives a level) and monotonic.
+- **One action per grab.** For random sequences of up to 120 frames (mixed
+  poses, positions, confidences, gaps, junk frames and Pause-button presses)
+  the state machine emits at most one banish or jar per grab, always for the
+  grabbed ghost.
+- **Low confidence.** Frames below confidence 0.7 never produce an event.
+- **Undo symmetry.** `undoLast(record(s, e))` deep-equals `s` for any reachable
+  `s`, and counters are never negative.
+- **Layout.** 1 to 60 ghosts on viewports from 320×240 to 3840×2160 stay inside
+  the play area, overlap pairwise by less than 20%, and never cover the jar.
+
+Example-based tests script real gesture sequences: flick, slow release, jar
+drop, fist undo held for 3 s (exactly one undo), palm pause and resume,
+tracking loss mid-hold, and the confidence gate. `tests/ui/contrast.test.ts`
+checks every HUD and label colour against WCAG AA. Tests run in Node and never
+touch the network, the camera or chrome APIs.
+
+```bash
+npm test               # everything (unit, property, contrast)
+npm run check          # type checks + purity + trademarks + tests
+```
+
+## Known limitations
+
+- **Hand model.** The brief asked for the *lite* model, but MediaPipe
+  publishes only one HandLandmarker bundle for the Tasks API
+  (`hand_landmarker.task`, 7.8 MB). That is the file bundled here. A lite
+  bundle could be swapped in later without code changes.
+- **Gesture thresholds** follow the brief exactly. They were checked against
+  synthetic hands and in a headless browser with a fake camera, not yet against
+  many real hands and lighting conditions.
+- **Favicons.** Most sites' favicons are remote, so those ghosts show a sigil.
+  Adding the `favicon` permission to the manifest would let the background
+  serve Chrome's cached favicons from the extension origin, still with no
+  network. The code already supports it.
+- **Audible tabs** are protected whenever Chrome reports them as playing
+  sound. That state changes from moment to moment.
+
+## Licence
+
+[MIT](LICENSE) © 2026 DrunkWiz. Third-party notices are in [CREDITS.md](CREDITS.md).

@@ -47,5 +47,5 @@ phase 3) before any visual polish. Commit and push to `main` after each phase.
 
 ## Phase 5: Docs and submission
 
-- [ ] 5.1 README: pitch, Load unpacked install, gestures table, mouse and keyboard table, privacy guarantee, architecture, how Kiro specs, steering, hooks and property tests were used. _Req 12.3_
-- [ ] 5.2 Final checks: types, purity, trademarks, tests, build. Mark tasks done. Commit "Phase 5: docs".
+- [x] 5.1 README: pitch, Load unpacked install, gestures table, mouse and keyboard table, privacy guarantee, architecture, how Kiro specs, steering, hooks and property tests were used. _Req 12.3_
+- [x] 5.2 Final checks: types, purity, trademarks, tests, build. Mark tasks done. Commit "Phase 5: docs".
