@@ -1,0 +1,32 @@
+{
+  "name": "spellcaster",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A gesture-controlled, haunted tab cleaner for Chrome. Video never leaves this device.",
+  "license": "MIT",
+  "author": "DrunkWiz",
+  "type": "module",
+  "scripts": {
+    "copy:mediapipe": "node scripts/copy-mediapipe.mjs",
+    "prebuild": "npm run copy:mediapipe",
+    "build": "npm run typecheck && vite build",
+    "dev": "npm run copy:mediapipe && vite build --watch --mode development",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.core.json --noEmit",
+    "test": "vitest run",
+    "test:core": "vitest run tests/core",
+    "check:purity": "tsc -p tsconfig.core.json --noEmit && node scripts/check-core-purity.mjs",
+    "check:trademarks": "node scripts/check-trademarks.mjs",
+    "check": "npm run typecheck && npm run check:purity && npm run check:trademarks && npm test",
+    "icons": "node scripts/make-icons.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.2.3"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.3.9",
+    "fast-check": "4.11.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

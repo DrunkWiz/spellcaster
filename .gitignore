@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.zip
+*.log
+.DS_Store
+# Copied from node_modules/@mediapipe/tasks-vision/wasm by scripts/copy-mediapipe.mjs
+public/mediapipe/wasm/
+# Never ignore .kiro: specs, steering and hooks are part of the project.
+!.kiro/

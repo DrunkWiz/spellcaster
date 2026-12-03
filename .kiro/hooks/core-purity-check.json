@@ -1,0 +1,20 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Keep src/core pure",
+      "description": "Type-checks src/core without DOM or chrome types and rejects browser APIs, Date.now, performance, timers and unseeded Math.random.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)src/core/.+\\.ts$",
+      "timeout": 60,
+      "action": { "type": "command", "command": "npm run --silent check:purity" }
+    },
+    {
+      "name": "Keep src/core pure (new files)",
+      "trigger": "PostFileCreate",
+      "matcher": "(^|/)src/core/.+\\.ts$",
+      "timeout": 60,
+      "action": { "type": "command", "command": "npm run --silent check:purity" }
+    }
+  ]
+}

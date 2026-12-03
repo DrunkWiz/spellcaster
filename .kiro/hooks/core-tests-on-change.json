@@ -1,0 +1,20 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run core tests when core or its tests change",
+      "description": "Runs the Vitest + fast-check suite for src/core whenever a file in src/core or tests/core is created or saved.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)(src|tests)/core/[^/]+\\.ts$",
+      "timeout": 120,
+      "action": { "type": "command", "command": "npm run --silent test:core" }
+    },
+    {
+      "name": "Run core tests when a core file is created",
+      "trigger": "PostFileCreate",
+      "matcher": "(^|/)(src|tests)/core/[^/]+\\.ts$",
+      "timeout": 120,
+      "action": { "type": "command", "command": "npm run --silent test:core" }
+    }
+  ]
+}
