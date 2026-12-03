@@ -14,14 +14,14 @@ phase 3) before any visual polish. Commit and push to `main` after each phase.
 
 ## Phase 2: Pure core with property tests
 
-- [ ] 2.1 `core/geometry.ts`: points, distances, rect overlap, seeded PRNG, hash.
-- [ ] 2.2 `core/hysteresis.ts` and its tests (band invariance). _Req 5.3_
-- [ ] 2.3 `core/gestures.ts` and its tests (canonical poses, invariance, invalid input). _Req 5.2, 5.12_
-- [ ] 2.4 `core/rot.ts` and its tests (total, monotonic, thresholds, ectoplasm). _Req 3.1, 3.2, 7.2_
-- [ ] 2.5 `core/layout.ts` and its tests (1 to 60 in frame, under 20% overlap, truncation). _Req 2.2, 2.4_
-- [ ] 2.6 `core/interaction.ts` and its tests (scripted flick, slow release, jar, undo, pause, tracking loss, confidence gate; at most one action per grab). _Req 5.4 to 5.11, 5.13_
-- [ ] 2.7 `core/score.ts` and its tests (exact undo symmetry, never negative, summary). _Req 7.2, 7.4_
-- [ ] 2.8 Run the type checks, the purity check and the tests. Commit "Phase 2: pure core".
+- [x] 2.1 `core/geometry.ts`: points, distances, rect overlap, seeded PRNG, hash.
+- [x] 2.2 `core/hysteresis.ts` and its tests (band invariance). _Req 5.3_
+- [x] 2.3 `core/gestures.ts` and its tests (canonical poses, invariance, invalid input). _Req 5.2, 5.12_
+- [x] 2.4 `core/rot.ts` and its tests (total, monotonic, thresholds, ectoplasm). _Req 3.1, 3.2, 7.2_
+- [x] 2.5 `core/layout.ts` and its tests (1 to 60 in frame, under 20% overlap, truncation). _Req 2.2, 2.4_
+- [x] 2.6 `core/interaction.ts` and its tests (scripted flick, slow release, jar, undo, pause, tracking loss, confidence gate; at most one action per grab). _Req 5.4 to 5.11, 5.13_
+- [x] 2.7 `core/score.ts` and its tests (exact undo symmetry, never negative, summary). _Req 7.2, 7.4_
+- [x] 2.8 Run the type checks, the purity check and the tests. Commit "Phase 2: pure core".
 
 ## Phase 3: End-to-end demo (functional visuals)
 
