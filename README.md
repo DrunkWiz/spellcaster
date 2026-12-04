@@ -9,10 +9,22 @@ Built for **Kiroween 2026**, Costume Contest category. The costume does real
 work: how rotten a ghost looks tells you how long it has been since you used
 that tab, so the creepiest ghosts are the ones worth closing.
 
-![The Spellcaster console: ghosts at four rot levels over the tinted feed, the HUD, and the spirit jar](docs/console.png)
+![The actual Spellcaster app showing the Ghost ageing showcase: four ghosts labelled as SAMPLE data, fresh, stale, rotting and dead, side by side](https://github.com/DrunkWiz/spellcaster/releases/download/v0.2.0/Spellcaster-showcase.png)
 
-*The screenshot uses Chromium's fake camera, and test data supplies the tab
-ages so that all four rot levels appear.*
+*The actual app's Ghost ageing showcase. These four ghosts are clearly
+labelled **SAMPLE** data that show the rot levels. They are not real tabs and
+not real tab ages.*
+
+**Demo video:** [Spellcaster-final-demo.mp4](https://github.com/DrunkWiz/spellcaster/releases/download/v0.2.0/Spellcaster-final-demo.mp4)
+(release download). Each input is labelled on screen:
+- **MOUSE:** real clicks on real, disposable tabs.
+- **RECORDED HAND:** genuine pre-recorded camera footage played through the
+  real pipeline.
+- **SIMULATED HAND:** synthetic landmarks in a test-only build, never the
+  distributed extension.
+
+It is not a live-webcam recording. The competition also requires a separate
+public YouTube video; that link will be added here once it is published.
 
 Video never leaves this device.
 
