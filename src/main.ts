@@ -3,14 +3,26 @@
 import './shell/netguard';
 
 import { hashString, pointInRect, type Point, type Rect } from './core/geometry';
+import { focusFeedback, holdProgress, releaseProgress, type Focus, type HoldProgress } from './core/feedback';
 import {
   cancelHold,
   initialState,
+  resetForModeSwitch,
   setPaused,
   step,
   type InteractionEvent,
   type World,
 } from './core/interaction';
+import {
+  initialPractice,
+  PRACTICE_GHOST_ID,
+  PRACTICE_GHOST_TAG,
+  PRACTICE_GHOST_TITLE,
+  practiceStep,
+  practiceView,
+  type PracticeEvent,
+  type PracticeInput,
+} from './core/practice';
 import { handFeatures, pinchState, poseFromFeatures } from './core/gestures';
 import { jarRect, layoutGhosts, playArea, truncateTitle, type GhostSlot } from './core/layout';
 import { ECTOPLASM, formatAge, rotLevel, tabAgeMs } from './core/rot';
@@ -32,6 +44,7 @@ const video = document.getElementById('cam') as HTMLVideoElement;
 const bottomHud = document.querySelector('.hud-bottom') as HTMLElement;
 const topHud = document.querySelector('.hud-top') as HTMLElement;
 const cameraHelp = document.getElementById('camera-help') as HTMLElement;
+const practiceBar = document.getElementById('practice-bar') as HTMLElement;
 
 const cssVars = new Map<string, number>();
 /** Sets a px CSS variable on :root, only when it changes. */
@@ -107,6 +120,16 @@ const closedIds = new Set<string>();
 const favicons = new Map<string, HTMLImageElement>();
 const sound = new Sound();
 
+// ---------- Practice mode ----------
+// One synthetic ghost, handled entirely by core/practice.ts. While practising,
+// no action reaches the background (no close, bookmark or restore), and the
+// real score, history, pending set and tab list are never touched. Not
+// persisted: a reload always starts live.
+let mode: 'live' | 'practice' = 'live';
+let practice = initialPractice();
+let practiceNote = '';
+let focus: Focus = { kind: 'none', text: 'No ghost selected', hint: '', actionTarget: null };
+
 // Gesture thresholds: defaults from core/config.ts, optionally overridden by the tuning panel.
 let thresholds = loadThresholds();
 const speedMeter = new SpeedMeter();
@@ -166,10 +189,12 @@ function inJar(p: Point): boolean {
 
 const hud = new Hud({
   onBanish: () => {
-    if (pointer.selected) void perform('banish', pointer.selected);
+    const id = actionTarget();
+    if (id) void perform('banish', id);
   },
   onJar: () => {
-    if (pointer.selected) void perform('jar', pointer.selected);
+    const id = actionTarget();
+    if (id) void perform('jar', id);
   },
   onUndo: () => void performUndo(),
   onPause: () => togglePause(),
@@ -178,6 +203,7 @@ const hud = new Hud({
     hud.setSound(sound.enabled);
   },
   onEnd: () => {
+    exitPractice(); // End always reports the real hunt
     if (ended) hud.showSummary(summarize(score));
     else endHunt();
   },
@@ -187,6 +213,9 @@ const hud = new Hud({
     void startHunt();
   },
   onUseMouse: () => setMouseOnly(true),
+  onPracticeEnter: () => enterPractice(),
+  onPracticeRestart: () => restartPractice(),
+  onPracticeExit: () => exitPractice(),
   onContinue: () => {
     ended = false;
     hud.setEnded(false);
@@ -199,12 +228,20 @@ const pointer = new PointerControl(canvas, {
   hitTest,
   inJar,
   ids: () => actionableIds(),
-  canDrag: (id) => ix.heldId !== id && !pending.has(id),
-  onSelect: (id) => hud.setSelection(id ? (tabsById.get(id)?.title ?? null) : null),
-  onBanish: () => {
-    if (pointer.selected) void perform('banish', pointer.selected);
+  canDrag: (id) => ix.phase !== 'holding' && isActionable(id),
+  onSelect: (id) => {
+    if (id === PRACTICE_GHOST_ID) applyPractice({ type: 'select', input: 'mouse' });
+    updateFocus();
   },
-  onJar: (id) => void perform('jar', id),
+  onBanish: () => {
+    const id = actionTarget();
+    if (id) void perform('banish', id);
+  },
+  onJar: (id) => {
+    const f = updateFocus();
+    if (f.kind === 'holding' || f.kind === 'releasing') return; // the hand owns a ghost right now
+    void perform('jar', id);
+  },
   onUndo: () => void performUndo(),
   onUserGesture: () => sound.unlock(),
 });
@@ -236,9 +273,11 @@ async function refreshTabs(): Promise<void> {
     const ids = new Set(tabsById.keys());
     if (knownIds) for (const id of ids) if (!knownIds.has(id)) appearAt.set(id, performance.now());
     knownIds = ids;
-    for (const id of [pointer.selected, pointer.drag?.id]) if (id && !tabsById.has(id)) pointer.forget(id);
-    if (ix.heldId && !tabsById.has(ix.heldId)) ix = cancelHold(ix).state;
-    if (pointer.selected) hud.setSelection(tabsById.get(pointer.selected)?.title ?? null);
+    if (mode === 'live') {
+      for (const id of [pointer.selected, pointer.drag?.id]) if (id && !isActionable(id)) pointer.forget(id);
+      if (ix.heldId && !isActionable(ix.heldId)) ix = cancelHold(ix).state;
+    }
+    updateFocus();
   } finally {
     refreshing = false;
     if (refreshAgain) {
@@ -261,20 +300,103 @@ setInterval(() => void refreshTabs(), 5000);
 function visibleTabs(): GhostTab[] {
   return tabs.filter((t) => !pending.has(String(t.id)) && !closedIds.has(String(t.id)));
 }
+/** Ghost ids on the field right now: real tabs live, or the practice ghost. */
 function actionableIds(): string[] {
+  if (mode === 'practice') return practice.ghost === 'field' ? [PRACTICE_GHOST_ID] : [];
   return visibleTabs().map((t) => String(t.id));
 }
 function isActionable(id: string): boolean {
+  if (mode === 'practice') return id === PRACTICE_GHOST_ID && practice.ghost === 'field';
   return tabsById.has(id) && !pending.has(id) && !closedIds.has(id);
+}
+function titleOf(id: string): string | null {
+  if (!isActionable(id)) return null;
+  return mode === 'practice' ? PRACTICE_GHOST_TITLE : (tabsById.get(id)?.title ?? null);
+}
+
+/** Recomputes the footer feedback (hand hold > mouse drag > selection) and applies it. */
+function updateFocus(): Focus {
+  const d = pointer.drag;
+  focus = focusFeedback({
+    heldId: ix.phase === 'holding' ? ix.heldId : null,
+    releasing: ix.releaseSinceMs !== null,
+    overJar: ix.overJar,
+    dragId: d?.moved ? d.id : null,
+    dragOverJar: !!d?.moved && inJar(d.at),
+    selectedId: pointer.selected,
+    titleOf,
+  });
+  hud.setFocus(focus);
+  return focus;
+}
+/** Keyboard/button actions only act on a plain selection, never while a ghost is held. */
+function actionTarget(): string | null {
+  return updateFocus().actionTarget;
+}
+
+/** Applies practice HUD state now (not only on the next frame). */
+function renderPractice(): void {
+  const gestures = cameraOn && tracker !== null && !ended;
+  hud.setPractice(mode === 'practice' ? practiceView(practice, gestures) : null, practiceNote);
+  hud.setUndoAvailable(mode === 'practice' ? practice.ghost !== 'field' : score.history.length > 0);
+}
+
+function applyPractice(e: PracticeEvent): void {
+  if (mode !== 'practice') return;
+  const r = practiceStep(practice, e);
+  if (r.state === practice) {
+    if (r.note) practiceNote = r.note;
+    return;
+  }
+  const done = r.state.step === 'done' && practice.step !== 'done';
+  practice = r.state;
+  practiceNote = r.note;
+  renderPractice();
+  if (r.note) hud.announce(`Practice: ${r.note}${done ? ' Practice complete.' : ''}`);
+}
+
+/** Leaves the current mode's interaction behind: no events, re-arm only after a neutral hand. */
+function switchReset(): void {
+  ix = resetForModeSwitch(ix);
+  pointer.cancel();
+  pointer.select(null);
+  flights = [];
+  updateFocus();
+}
+
+function enterPractice(): void {
+  if (mode === 'practice') return;
+  mode = 'practice';
+  practice = initialPractice();
+  practiceNote = '';
+  switchReset();
+  hud.hideCameraHelp(); // the footer's Try camera stays available
+  appearAt.set(PRACTICE_GHOST_ID, performance.now());
+  renderPractice();
+}
+function restartPractice(): void {
+  if (mode !== 'practice') return;
+  practice = initialPractice();
+  practiceNote = 'Restarted.';
+  switchReset();
+  appearAt.set(PRACTICE_GHOST_ID, performance.now());
+  renderPractice();
+}
+/** Exit never touches real tabs/bookmarks/history and never starts the camera. */
+function exitPractice(): void {
+  if (mode !== 'practice') return;
+  mode = 'live';
+  practiceNote = '';
+  switchReset();
+  renderPractice();
+  hud.announce('Practice ended. Back to your real tabs.');
+  void refreshTabs(); // read-only listing
 }
 
 // ---------- Actions ----------
 
-async function perform(kind: ActionKind, id: string, dir: Point = { x: 0, y: -1 }): Promise<void> {
-  const tab = tabsById.get(id);
-  if (!tab || pending.has(id) || windowId === null) return;
-  pending.add(id);
-  pointer.forget(id);
+/** Flight animation for a banished or jarred ghost. */
+function animateDeparture(kind: ActionKind, id: string, dir: Point): Flight | null {
   const view = lastViews.get(id);
   let flight: Flight | null = null;
   if (view && !reducedMotion) {
@@ -289,6 +411,26 @@ async function perform(kind: ActionKind, id: string, dir: Point = { x: 0, y: -1 
     flights.push(flight);
     if (kind === 'banish') burst(from.x, from.y, 'banish', reducedMotion);
   }
+  return flight;
+}
+
+async function perform(kind: ActionKind, id: string, dir: Point = { x: 0, y: -1 }, input: PracticeInput = 'mouse'): Promise<void> {
+  if (mode === 'practice') {
+    // Local only: never sent to the background.
+    if (!isActionable(id)) return;
+    pointer.forget(id);
+    animateDeparture(kind, id, dir);
+    sound.play(kind);
+    if (kind === 'jar') burst(jar.x + jar.w / 2, jar.y + jar.h * 0.3, 'jar', reducedMotion);
+    applyPractice({ type: kind, input });
+    updateFocus();
+    return;
+  }
+  const tab = tabsById.get(id);
+  if (!tab || pending.has(id) || closedIds.has(id) || windowId === null) return;
+  pending.add(id);
+  pointer.forget(id);
+  const flight = animateDeparture(kind, id, dir);
   const now = Date.now();
   const ageMs = tabAgeMs(tab.lastAccessed, now);
   const level = rotLevel(tab.lastAccessed, now);
@@ -322,7 +464,16 @@ async function perform(kind: ActionKind, id: string, dir: Point = { x: 0, y: -1 
   void refreshTabs();
 }
 
-async function performUndo(): Promise<void> {
+async function performUndo(input: PracticeInput = 'mouse'): Promise<void> {
+  if (mode === 'practice') {
+    const back = practice.ghost !== 'field';
+    applyPractice({ type: 'undo', input });
+    if (back) {
+      sound.play('undo');
+      appearAt.set(PRACTICE_GHOST_ID, performance.now());
+    } else hud.toast('Nothing to undo in practice yet.');
+    return;
+  }
   if (undoBusy) return;
   const entry = lastEntry(score);
   if (!entry) {
@@ -366,17 +517,20 @@ function handleEvents(events: readonly InteractionEvent[], flickDir: Point): voi
   for (const e of events) {
     switch (e.type) {
       case 'grab':
-        if (!tabsById.has(e.id) || pending.has(e.id) || pointer.drag?.id === e.id) ix = cancelHold(ix).state;
-        else sound.play('grab');
+        if (!isActionable(e.id) || pointer.drag?.id === e.id) ix = cancelHold(ix).state;
+        else {
+          sound.play('grab');
+          applyPractice({ type: 'grab', input: 'gesture' });
+        }
         break;
       case 'banish':
-        void perform('banish', e.id, flickDir);
+        void perform('banish', e.id, flickDir, 'gesture');
         break;
       case 'jar':
-        void perform('jar', e.id);
+        void perform('jar', e.id, undefined, 'gesture');
         break;
       case 'undo':
-        void performUndo();
+        void performUndo('gesture');
         break;
       case 'togglePause':
         hud.setPaused(e.paused);
@@ -509,8 +663,9 @@ function updateHudText(): void {
   }
   hud.setGesture(POSE_NAMES[ix.pose]);
   let status = '';
-  if (ix.phase === 'holding') status = ix.overJar ? 'Let go to jar it' : 'Flick to banish, or drop in the jar';
-  else if (ix.poseHold && !ix.poseHold.fired) status = ix.poseHold.pose === 'fist' ? 'Hold to undo…' : 'Hold to pause…';
+  if (ix.phase === 'holding') status = ix.releaseSinceMs !== null ? 'Letting go…' : ix.overJar ? 'Let go to jar it' : 'Holding a ghost';
+  else if (ix.needNeutral) status = 'Relax your hand to continue';
+  else if (ix.poseHold && !ix.poseHold.fired) status = ix.poseHold.pose === 'fist' ? (ix.paused ? '' : 'Hold to undo…') : ix.paused ? 'Hold to resume…' : 'Hold to pause…';
   else if (ix.phase === 'aiming') status = ix.hoverId ? 'Pinch to grab' : 'Aim at a ghost';
   hud.setStatus(status);
 }
@@ -522,23 +677,24 @@ function frame(): void {
   const vp = { w: cssW, h: cssH };
   jar = jarRect(vp);
   const visible = visibleTabs();
+  const fieldIdList = actionableIds();
   // Reserve the real HUD areas so ghosts and labels never sit under them.
   const footerTop = bottomHud.getBoundingClientRect().top;
   const headerBottom = topHud.getBoundingClientRect().bottom + 8;
   setVar('--header-bottom', headerBottom);
   let fieldTop = headerBottom;
   if (hud.cameraHelpVisible) fieldTop = Math.max(fieldTop, cameraHelp.getBoundingClientRect().bottom + 8);
+  setVar('--practice-top', fieldTop);
+  if (hud.practiceBarVisible) fieldTop = Math.max(fieldTop, practiceBar.getBoundingClientRect().bottom + 8);
   setFieldTop(fieldTop);
   const area = playArea(vp, { left: tuning.fit(footerTop), top: fieldTop, bottom: vp.h - footerTop + 8 });
   publishField(area);
-  slots = layoutGhosts(
-    visible.map((t) => String(t.id)),
-    area,
-    perfNow,
-    { reducedMotion },
-  );
+  slots = layoutGhosts(fieldIdList, area, perfNow, { reducedMotion });
+  // The count is always the REAL closable tabs, unchanged by practice.
   hud.setTabsLeft(tabsLoaded ? visible.length : null);
-  hud.setEmpty(tabsLoaded && windowId !== null && visible.length === 0 && pending.size === 0);
+  hud.setEmpty(mode === 'live' && tabsLoaded && windowId !== null && visible.length === 0 && pending.size === 0);
+  const gestures = cameraOn && tracker !== null && !ended;
+  renderPractice();
   hud.setCameraOffer(!cameraOn && !cameraStarting);
 
   let transform = null;
@@ -556,6 +712,7 @@ function frame(): void {
         const b = trail[trail.length - 1];
         const dir = a && b && (a.x !== b.x || a.y !== b.y) ? { x: b.x - a.x, y: b.y - a.y } : { x: 0, y: -1 };
         handleEvents(r.events, dir);
+        if (mode === 'practice' && ix.phase === 'aiming' && ix.hoverId === PRACTICE_GHOST_ID) applyPractice({ type: 'aim', input: 'gesture' });
         if (tuning.open) {
           // Raw features for every detected hand, even ones the core ignores for low confidence.
           const features = hand ? handFeatures(hand.landmarks, thresholds) : null;
@@ -591,7 +748,10 @@ function frame(): void {
   const boxes: { id: string; box: Rect }[] = [];
   const ghosts: GhostView[] = slots.map((s) => {
     live.add(s.id);
-    const tab = tabsById.get(s.id) as GhostTab;
+    const isPractice = s.id === PRACTICE_GHOST_ID;
+    const tab: GhostTab = isPractice
+      ? { id: -1, title: PRACTICE_GHOST_TITLE, url: '', favIconUrl: null, lastAccessed: null, index: 0 }
+      : (tabsById.get(s.id) as GhostTab);
     const age = tabAgeMs(tab.lastAccessed, wallNow);
     const rot = rotLevel(tab.lastAccessed, wallNow);
     // Ease toward the layout slot so ghosts glide when others leave.
@@ -614,13 +774,13 @@ function frame(): void {
     return {
       id: s.id,
       label: truncateTitle(tab.title),
-      tag: Number.isFinite(age) ? `${rot} · ${formatAge(age)}` : `${rot} · age unknown`,
+      tag: isPractice ? PRACTICE_GHOST_TAG : Number.isFinite(age) ? `${rot} · ${formatAge(age)}` : `${rot} · age unknown`,
       rot,
       cx: heldAt ? heldAt.x : pos.cx,
       cy: heldAt ? heldAt.y : pos.cy,
       w: pos.w,
       favicon: faviconImage(tab.favIconUrl),
-      sigil: sigilFor(tab),
+      sigil: isPractice ? 'P' : sigilFor(tab),
       seed: hashString(s.id),
       selected: pointer.selected === s.id,
       hovered: ix.hoverId === s.id,
@@ -632,6 +792,8 @@ function frame(): void {
   for (const id of shown.keys()) if (!live.has(id)) shown.delete(id);
   lastViews = new Map(ghosts.map((g) => [g.id, g]));
 
+  // Hold feedback comes only from the core's accepted dwell (see core/feedback.ts).
+  const hp = gestures ? holdProgress(ix, perfNow) : null;
   flights = flights.filter((f) => perfNow - f.start < (f.kind === 'banish' ? BANISH_MS : JAR_MS));
   const departures = flights.map((f) => ({
     ghost: f.ghost,
@@ -658,15 +820,25 @@ function frame(): void {
     locked: ix.hoverId !== null,
     holding: ix.phase === 'holding',
     paused: ix.paused,
+    hold: holdRing(hp),
+    releaseFraction: gestures ? releaseProgress(ix) : null,
   });
+  hud.setHoldMeter(hp);
+  updateFocus();
   updateHudText();
   requestAnimationFrame(frame);
+}
+
+function holdRing(p: HoldProgress | null) {
+  if (!p || !ix.palmAt) return null;
+  const label = p.kind === 'undo' ? (p.done ? 'Undone' : 'Undo') : p.kind === 'pause' ? (p.done ? 'Paused' : 'Pause') : p.done ? 'Resumed' : 'Resume';
+  return { at: ix.palmAt, fraction: p.fraction, done: p.done, label };
 }
 
 // ---------- Go ----------
 
 hud.setScore(score);
-hud.setSelection(null);
+updateFocus();
 hud.setSound(sound.enabled);
 hud.setTabsLeft(null);
 if (windowId === null) hud.toast('Open Spellcaster from its toolbar icon to haunt a window.', 8000);

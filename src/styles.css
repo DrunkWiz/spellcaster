@@ -403,6 +403,80 @@ dialog h2,
   color: var(--gold);
 }
 
+/* ---------- Practice ---------- */
+
+.practice-bar {
+  top: var(--practice-top, 84px);
+  border-color: var(--gold);
+}
+.practice-label {
+  margin: 0;
+  font-weight: 600;
+}
+.practice-chip {
+  display: inline-block;
+  margin-right: var(--s2);
+  padding: 0 var(--s2);
+  border-radius: 4px;
+  background: var(--gold);
+  color: var(--primary-ink);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.practice-step {
+  margin: var(--s1) 0 0;
+}
+.practice-step-num {
+  color: var(--muted);
+}
+#practice-note:empty {
+  display: none;
+}
+#btn-practice[aria-pressed='true'] {
+  border-color: var(--gold);
+}
+
+/* ---------- Hold meter (text/progress alternative to the canvas ring) ---------- */
+
+.hold-meter {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.hold-meter[hidden] {
+  display: none;
+}
+.hold-meter-track {
+  width: 56px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line-strong);
+  overflow: hidden;
+}
+.hold-meter-fill {
+  display: block;
+  height: 100%;
+  width: calc(var(--fill, 0) * 100%);
+  background: var(--gold);
+}
+.hold-meter.done .hold-meter-fill {
+  background: var(--ecto);
+}
+.hold-meter-label {
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.focus-hint {
+  color: var(--ink);
+}
+
 /* ---------- Empty field ---------- */
 
 .empty-state {
@@ -623,6 +697,12 @@ dialog .buttons {
 @media (max-width: 1100px) {
   .score {
     gap: var(--s3);
+  }
+  .hold-meter-label {
+    display: none;
+  }
+  .score dt {
+    letter-spacing: 0.02em;
   }
   .score dd,
   .tabs-left-value,

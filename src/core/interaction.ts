@@ -107,6 +107,14 @@ export interface InteractionState {
   readonly lastPointMs: number | null;
   /** One Euro filter state for the reticle. */
   readonly smooth: Smooth | null;
+  /**
+   * Set by resetForModeSwitch. Grabs and fist/palm holds stay disarmed until
+   * one confident frame shows a neutral hand (not pinched, not fist, not palm),
+   * so a pinch or fist held across a mode switch can't act in the new mode.
+   */
+  readonly needNeutral: boolean;
+  /** Palm centre on the last confident frame (anchor for hold feedback). */
+  readonly palmAt: Point | null;
 }
 
 export interface Smooth {
@@ -152,6 +160,25 @@ export function initialState(): InteractionState {
     releaseSinceMs: null,
     lastPointMs: null,
     smooth: null,
+    needNeutral: false,
+    palmAt: null,
+  };
+}
+
+/**
+ * Switching between live and practice: drop any hold, pending release, dwell
+ * and aim with NO events (the held ghost belongs to the other world), keep
+ * pause and tracking status, and disarm until the hand is neutral.
+ */
+export function resetForModeSwitch(state: InteractionState): InteractionState {
+  return {
+    ...initialState(),
+    paused: state.paused,
+    pinched: state.pinched,
+    lastSeenMs: state.lastSeenMs,
+    trackingLost: state.trackingLost,
+    palmAt: state.palmAt,
+    needNeutral: true,
   };
 }
 
@@ -241,11 +268,15 @@ export function cancelHold(state: InteractionState): StepResult {
   return { state: { ...state, ...NOT_HOLDING }, events: [{ type: 'release', id: state.heldId }] };
 }
 
-/** Pause or resume from outside (the Pause button). A held ghost is dropped. */
+/**
+ * Pause or resume from outside (the Pause button). A held ghost is dropped,
+ * and gestures stay disarmed until a neutral hand is seen, so a fist or palm
+ * held through the click can't undo or toggle again on resume.
+ */
 export function setPaused(state: InteractionState, paused: boolean): StepResult {
   const dropped = paused ? cancelHold(state) : { state, events: [] };
   return {
-    state: { ...dropped.state, paused, poseHold: null, reticle: null, beamFrom: null, hoverId: null },
+    state: { ...dropped.state, paused, poseHold: null, reticle: null, beamFrom: null, hoverId: null, needNeutral: true },
     events: dropped.events,
   };
 }
@@ -306,11 +337,13 @@ export function step(
   const features = handFeatures(lm, cfg);
   const palm = features?.palm ?? 0;
   if (state.trackingLost) events.push({ type: 'trackingFound' });
+  // After a mode switch: stay disarmed until a neutral hand is seen.
+  const disarmed = state.needNeutral && (pinched || pose === 'fist' || pose === 'palm');
 
   // 3. Pose holds (fist = undo, palm = pause toggle), once per hold.
   let paused = state.paused;
   let poseHold: PoseHold | null = null;
-  if (pose === 'fist' || pose === 'palm') {
+  if (!disarmed && (pose === 'fist' || pose === 'palm')) {
     const prev = state.poseHold;
     poseHold = prev && prev.pose === pose ? prev : { pose, sinceMs: now, fired: false };
     const need = pose === 'fist' ? UNDO_HOLD_MS : PAUSE_HOLD_MS;
@@ -334,6 +367,8 @@ export function step(
     pinched,
     paused,
     poseHold,
+    needNeutral: disarmed,
+    palmAt: palmCenter(lm),
   };
 
   // 4. Paused: nothing but the palm toggle has any effect.
@@ -434,7 +469,7 @@ export function step(
   }
   next = { ...next, pose: shownPose, lastPointMs, smooth };
 
-  const risingEdge = pinched && !state.pinched && state.phase !== 'holding';
+  const risingEdge = !disarmed && pinched && !state.pinched && state.phase !== 'holding';
   if (risingEdge) {
     const p = pinchPoint(lm);
     const remembered = lastAim && now - lastAim.atMs <= AIM_MEMORY_MS && now >= lastAim.atMs ? lastAim.id : null;

@@ -30,11 +30,16 @@
         <span id="tabs-left" class="tabs-left-value">–</span>
         <span id="tabs-left-label" class="tabs-left-label">tabs to clear</span>
       </p>
+      <span id="hold-meter" class="hold-meter" role="progressbar" aria-label="Hold" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+        <span class="hold-meter-track"><span class="hold-meter-fill"></span></span>
+        <span id="hold-meter-label" class="hold-meter-label"></span>
+      </span>
       <dl class="score" aria-label="Score">
         <div><dt>Banished</dt><dd id="score-banished">0</dd></div>
         <div><dt>Jarred</dt><dd id="score-jarred">0</dd></div>
         <div><dt>Ectoplasm</dt><dd id="score-ecto">0</dd></div>
       </dl>
+      <button id="btn-practice" type="button" class="quiet" aria-pressed="false" title="Practise the gestures on one practice ghost. Real tabs are never touched.">Practice</button>
       <details id="spellbook" class="spellbook">
       <summary>Spellbook</summary>
       <div class="spellbook-body">
@@ -62,6 +67,7 @@
           Click a ghost, then <strong>Banish</strong> closes it, <strong>Jar</strong> bookmarks it then closes it, <strong>Undo</strong> brings it back.
           Pinned tabs and tabs playing sound are never shown or closed.
         </p>
+        <p id="focus-hint" class="helper focus-hint" hidden></p>
         <p class="privacy">Video never leaves this device.</p>
       </div>
       <div class="buttons" role="group" aria-label="Actions">
@@ -75,6 +81,18 @@
         <button id="btn-end" type="button" class="quiet" title="Stop the camera and show the summary">End</button>
       </div>
     </footer>
+
+    <section id="practice-bar" class="hud panel practice-bar" hidden aria-labelledby="practice-label">
+      <div class="panel-text">
+        <p id="practice-label" class="practice-label"><span class="practice-chip">Practice</span> Real tabs are safe: nothing here closes, bookmarks or reopens a tab.</p>
+        <p class="practice-step"><span id="practice-step-num" class="practice-step-num"></span> <strong id="practice-step-title"></strong> <span id="practice-instruction"></span></p>
+        <p id="practice-note" class="hint" aria-live="polite"></p>
+      </div>
+      <div class="buttons">
+        <button id="btn-practice-restart" type="button">Restart</button>
+        <button id="btn-practice-exit" type="button" class="primary">Exit practice</button>
+      </div>
+    </section>
 
     <section id="empty-state" class="empty-state" hidden aria-live="polite" aria-labelledby="empty-title">
       <h2 id="empty-title">All clear</h2>

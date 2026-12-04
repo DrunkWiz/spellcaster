@@ -17,13 +17,10 @@ reliably on your camera.
    (rot comes from `tab.lastAccessed`). If you want all four rot levels on
    screen, open some tabs a day or more ahead and don't touch them. Otherwise
    you'll mostly see fresh ghosts. Say so honestly in the voice-over.
-4. Rehearse with the tuning panel (`…/console.html?window=<id>&debug=1`):
-   1. Check that **point**, **pinch**, **fist** and **open palm** are
-      recognised in your lighting.
-   2. If real pinches show "blocks new pinch", lower *New pinch needs index
-      reach* until pinches engage and fists still don't.
-   3. Close the panel before recording. Saved values stay active until you
-      press Reset.
+4. Rehearse first with **Practice** (Point → Pinch → Flick → Undo on the
+   practice ghost; real tabs are never touched). The defaults are meant to
+   work without tuning. Only if a gesture keeps failing in your lighting,
+   open the tuning panel (`?debug=1`) and press Reset afterwards.
 5. Point with your index finger up, flat to the camera's plane, not aimed at
    the lens.
 

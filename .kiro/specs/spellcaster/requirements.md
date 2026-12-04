@@ -296,6 +296,27 @@ my own hand, because the defaults were only checked against synthetic hands.
    confident frames. A held ghost, `lastSeenMs` and the 1 s lost rule are
    kept, and an already-fired hold SHALL NOT re-fire after a short gap.
 
+## Requirement 18: Practice and feedback
+
+1. An opt-in Practice mode SHALL teach Point → Pinch → Flick → Undo on one
+   labelled practice ghost, using the real classifier and state machine. It
+   SHALL show a persistent "Practice: real tabs are safe" bar with the step,
+   Restart and Exit. It SHALL never call the background (no close, bookmark
+   or restore), never change the real score, history or tab count, and SHALL
+   NOT start or retry the camera.
+2. Switching modes, Restart and the Pause button SHALL drop any hold or
+   pending release without an action, and SHALL disarm grabs and fist/palm
+   holds until a neutral hand is seen.
+3. Mouse and keyboard practice SHALL work without a camera, with
+   input-specific copy that never claims a gesture was tested.
+4. While a ghost is held by the hand or dragged by the mouse, the footer
+   SHALL say so and the Banish/Jar buttons SHALL be disabled. One pure
+   function (`focusFeedback`) SHALL decide this.
+5. Fist/palm hold progress SHALL be derived only from the core `poseHold` on
+   confident frames, clamped to 0..1, hidden when stale, lost or disarmed,
+   and SHALL never refill after firing. A pending release MAY show progress.
+   The accessible meter SHALL update in coarse steps, not every frame.
+
 ## Known deviation
 
 The brief asks for the *lite* hand model. MediaPipe only publishes one

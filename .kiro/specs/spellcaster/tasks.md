@@ -93,3 +93,9 @@ phase 3) before any visual polish. Commit and push to `main` after each phase.
 - [x] 10.5 Docs and steering. Commit "Phase 10". **Pending:** Windows browser suite and a fresh untuned recorded-camera demo by the user.
 - [x] 10.6 Review fix: gaps reset pending release and unfired pose dwell; fired holds are not re-armed. Regressions for an interrupted release over the jar and interrupted fist/palm dwell (they fail on the previous code). _Req 17.5_
 - [x] 10.7 Consecutive-action fix: keyboard cycling and hit-testing use the current actionable tabs (snapshot minus pending minus `closedIds`), not the last rendered slots. Closed ids stay hidden until a `listTabs` snapshot drops them, so a stale snapshot can't revive them. `ui.e2e.ts` has deterministic frozen-render and held-snapshot regressions (both fail on the previous code). _Req 6, 8.1_
+
+## Phase 11: Practice mode and feedback
+
+- [x] 11.1 `core/practice.ts` (pure lesson, honest mouse/gesture record), `core/feedback.ts` (`focusFeedback`, `holdProgress`, `releaseProgress`), `resetForModeSwitch` and `needNeutral` gating (also on the Pause button). _Req 18_
+- [x] 11.2 Shell: Practice entry and bar, practice routing in `perform`/`performUndo` (never `send`), central footer focus, canvas hold ring, header meter. _Req 18_
+- [x] 11.3 Tests: `tests/core/practice.test.ts`, `tests/core/feedback.test.ts` (including mode-switch leak cases); `tests/browser/practice.e2e.ts` (mouse practice with real state unchanged, entry/restart/exit/reload/End, drag feedback, genuine fist-photo meter and no leak across switches, layout at 1024×600 and 1280×720). **Pending:** full Windows browser suite, the user's UI and video capture.

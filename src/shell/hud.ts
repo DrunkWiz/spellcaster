@@ -1,7 +1,9 @@
 // DOM HUD: gesture readout, score, buttons, camera help, summary, toasts and
 // screen-reader announcements. All user-facing copy outside console.html is here.
 
+import type { Focus, HoldProgress } from '../core/feedback';
 import type { Pose } from '../core/gestures';
+import type { PracticeView } from '../core/practice';
 import { describeAge } from '../core/rot';
 import type { Score, Summary } from '../core/score';
 import type { CameraErrorKind } from './camera';
@@ -33,6 +35,9 @@ export interface HudHandlers {
   onUseMouse(): void;
   /** Explicit "Continue" in the summary. Escape or Close never calls this. */
   onContinue(): void;
+  onPracticeEnter(): void;
+  onPracticeRestart(): void;
+  onPracticeExit(): void;
 }
 
 export class Hud {
@@ -64,6 +69,9 @@ export class Hud {
     el('btn-end').addEventListener('click', h.onEnd);
     el('btn-empty-end').addEventListener('click', h.onEnd);
     el('btn-empty-undo').addEventListener('click', h.onUndo);
+    el('btn-practice').addEventListener('click', () => (this.practicing ? h.onPracticeExit() : h.onPracticeEnter()));
+    el('btn-practice-restart').addEventListener('click', h.onPracticeRestart);
+    el('btn-practice-exit').addEventListener('click', h.onPracticeExit);
     el('btn-retry').addEventListener('click', h.onRetryCamera);
     el('btn-camera').addEventListener('click', h.onRetryCamera);
     el('btn-dismiss').addEventListener('click', () => {
@@ -95,9 +103,14 @@ export class Hud {
     this.set(this.banished, String(s.banished));
     this.set(this.jarred, String(s.jarred));
     this.set(this.ecto, String(s.ectoplasm));
-    this.btnUndo.disabled = s.history.length === 0;
+    this.setUndoAvailable(s.history.length > 0);
     el('btn-empty-undo').hidden = s.history.length === 0;
     el('empty-undo-hint').hidden = s.history.length === 0;
+  }
+
+  /** Live: real history exists. Practice: the practice ghost is away. */
+  setUndoAvailable(on: boolean): void {
+    this.btnUndo.disabled = !on;
   }
 
   /** Eligible ghosts (closable tabs) right now, or null while unknown. */
@@ -124,10 +137,67 @@ export class Hud {
     b.title = ended ? 'Show the summary again' : 'Stop the camera and show the summary';
   }
 
+  /** Footer feedback from core/feedback.ts focusFeedback (the single decision point). */
+  setFocus(f: Focus): void {
+    this.set(this.selection, f.text);
+    const hint = el('focus-hint');
+    this.set(hint, f.hint);
+    hint.hidden = f.hint === '';
+    (document.querySelector('.helper:not(.focus-hint)') as HTMLElement).hidden = f.hint !== '';
+    this.btnBanish.disabled = f.actionTarget === null;
+    this.btnJar.disabled = f.actionTarget === null;
+  }
+
+  private practicing = false;
+
+  /** Shows or hides the practice bar. `note` is the latest practice feedback. */
+  setPractice(v: PracticeView | null, note = ''): void {
+    this.practicing = v !== null;
+    const bar = el('practice-bar');
+    bar.hidden = v === null;
+    const b = el<HTMLButtonElement>('btn-practice');
+    b.setAttribute('aria-pressed', String(v !== null));
+    this.set(b, v ? 'Exit practice' : 'Practice');
+    document.body.classList.toggle('practicing', v !== null);
+    if (!v) return;
+    this.set(el('practice-step-num'), v.title === 'Complete' ? 'Done' : `Step ${v.number} of ${v.total}:`);
+    this.set(el('practice-step-title'), v.title);
+    this.set(el('practice-instruction'), v.instruction);
+    this.set(el('practice-note'), note);
+  }
+
+  get practiceBarVisible(): boolean {
+    return !el('practice-bar').hidden;
+  }
+
+  private lastMeterStep = -1;
+  /**
+   * Fist/palm hold meter. The fill tracks the fraction every frame; the
+   * accessible value changes only in 10% steps and on completion, and the
+   * meter is not a live region, so screen readers aren't flooded.
+   */
+  setHoldMeter(p: HoldProgress | null): void {
+    const m = el('hold-meter');
+    if (!p) {
+      if (!m.hidden) m.hidden = true;
+      this.lastMeterStep = -1;
+      return;
+    }
+    m.hidden = false;
+    m.style.setProperty('--fill', String(p.fraction));
+    const label = p.kind === 'undo' ? (p.done ? 'Undone' : 'Hold fist to undo') : p.kind === 'pause' ? (p.done ? 'Paused' : 'Hold palm to pause') : p.done ? 'Resumed' : 'Hold palm to resume';
+    this.set(el('hold-meter-label'), label);
+    const stepped = p.done ? 100 : Math.floor(p.fraction * 10) * 10;
+    if (stepped !== this.lastMeterStep) {
+      this.lastMeterStep = stepped;
+      m.setAttribute('aria-valuenow', String(stepped));
+      m.setAttribute('aria-label', label);
+    }
+    m.classList.toggle('done', p.done);
+  }
+
   setSelection(title: string | null): void {
-    this.set(this.selection, title ? `Selected: ${title}` : 'No ghost selected');
-    this.btnBanish.disabled = !title;
-    this.btnJar.disabled = !title;
+    this.setFocus(title ? { kind: 'selected', text: `Selected: ${title}`, hint: '', actionTarget: title } : { kind: 'none', text: 'No ghost selected', hint: '', actionTarget: null });
   }
 
   setPaused(paused: boolean): void {

@@ -59,6 +59,10 @@ export interface SceneView {
   readonly locked: boolean;
   readonly holding: boolean;
   readonly paused: boolean;
+  /** Fist/palm dwell from core/feedback.ts holdProgress, anchored near the hand. */
+  readonly hold: { readonly at: Point; readonly fraction: number; readonly done: boolean; readonly label: string } | null;
+  /** Pending pinch-release confirmation (0..1) around the held point, or null. */
+  readonly releaseFraction: number | null;
 }
 
 interface Palette {
@@ -145,7 +149,75 @@ export function renderScene(ctx: CanvasRenderingContext2D, s: SceneView): void {
   for (const g of s.ghosts) if (g.held) drawGhost(ctx, g, s);
   stepParticles(ctx, Math.min(s.dtMs, 50));
   drawAim(ctx, s);
+  drawReleaseRing(ctx, s);
   if (s.paused) drawPausedVeil(ctx, s);
+  drawHoldRing(ctx, s);
+}
+
+/** Small amber arc around the held point while a release is being confirmed. */
+function drawReleaseRing(ctx: CanvasRenderingContext2D, s: SceneView): void {
+  if (s.releaseFraction === null || !s.reticle) return;
+  ctx.save();
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255, 200, 87, 0.9)';
+  ctx.beginPath();
+  ctx.arc(s.reticle.x, s.reticle.y, 22, -Math.PI / 2, -Math.PI / 2 + s.releaseFraction * Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Readable dwell ring for Fist→Undo and Palm→Pause/Resume, above the hand and
+ * clamped inside the viewport. A filled ring with a check means it fired. No
+ * animation of its own: it only draws the fraction it's given.
+ */
+function drawHoldRing(ctx: CanvasRenderingContext2D, s: SceneView): void {
+  const h = s.hold;
+  if (!h) return;
+  const r = 30;
+  const margin = r + 12;
+  const x = Math.min(Math.max(h.at.x, margin), s.w - margin);
+  const y = Math.min(Math.max(h.at.y - 90, margin + 80), s.h - margin - 110);
+  ctx.save();
+  ctx.fillStyle = 'rgba(14, 17, 16, 0.92)';
+  ctx.beginPath();
+  ctx.arc(x, y, r + 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = h.done ? '#7dffb2' : '#ffc857';
+  ctx.beginPath();
+  ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.max(0.001, h.fraction) * Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#eef2ef';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (h.done) {
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#7dffb2';
+    ctx.beginPath();
+    ctx.moveTo(x - 11, y + 1);
+    ctx.lineTo(x - 3, y + 9);
+    ctx.lineTo(x + 12, y - 8);
+    ctx.stroke();
+  } else {
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.fillText(`${Math.round(h.fraction * 100)}%`, x, y + 1);
+  }
+  ctx.font = '600 13px system-ui, sans-serif';
+  const tw = ctx.measureText(h.label).width + 16;
+  ctx.fillStyle = 'rgba(14, 17, 16, 0.92)';
+  ctx.beginPath();
+  ctx.roundRect(x - tw / 2, y + r + 12, tw, 22, 6);
+  ctx.fill();
+  ctx.fillStyle = '#eef2ef';
+  ctx.fillText(h.label, x, y + r + 23);
+  ctx.restore();
 }
 
 // ---------- Feed ----------

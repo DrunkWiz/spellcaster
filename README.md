@@ -90,34 +90,48 @@ Details:
   - Shaking, jitter, slow releases and a hand re-detected after a gap can't
     count as a flick.
 
-## Tuning on a real hand
+## Practice mode
 
-The defaults were checked against synthetic hands, so tune them on your own
-hand and camera before a demo:
+Press **Practice** in the header to try **Point → Pinch → Flick → Undo** on a
+single labelled practice ghost. It never starts on its own.
+- **Real tabs are safe.** A gold bar stays up while you practise. Nothing
+  there closes a tab, makes a bookmark or reopens a tab, and the real score,
+  history and tab count don't change.
+- **Same gestures as live.** The real classifier and state machine run
+  against the practice ghost.
+- **Without a camera** it works with the mouse and keyboard. The copy says so,
+  and the final step points out that mouse steps don't test your gestures.
+- **Controls.** **Restart** starts over and **Exit practice** returns to your
+  real tabs. Neither starts the camera if you chose the mouse. A reload always
+  starts live.
+- **Switching is safe.** Switching modes (or using the Pause button) drops any
+  held ghost without acting. Gestures stay disarmed ("Relax your hand to
+  continue") until your hand is open and neutral, so a pinch or fist held
+  across the switch can't act in the other mode.
 
-1. Open the console with `?debug=1` added to its address
-   (`console.html?window=…&debug=1`), or open **Spellbook → Tuning panel**.
-2. The panel shows live values:
-   - pose and pinch state
-   - `pinchRatio`, and whether it is in the engage zone, in the band, or in the release zone
-   - `indexReach`, flagged when it blocks a new pinch
-   - each finger's tip/pip ratio with its extended, curled or ambiguous state
-   - the handedness score (see above), flagged when the frame is ignored
-   - hand speed in palms/s, measured the same way as a flick
-3. Drag the sliders. Changes apply immediately and are kept in this browser's
-   `localStorage`, so no new permissions are needed. A tampered or stale value
-   is clamped back into range when it loads.
-   - The confidence slider sets both layers at once. It can be raised but never
-     lowered below 0.7.
-   - The pinch band can't be inverted.
-4. **Copy thresholds** copies a TypeScript snippet to paste over
-   `DEFAULT_THRESHOLDS` in `src/core/config.ts`. **Reset to defaults** clears
-   the saved overrides.
+## Feedback while you hold
 
-The value most likely to need a change is `pinchMinIndexReach` (default 1.1).
-It stops a fist from reading as a pinch, but a real pinch with a strongly
-bent index finger can fall under it. If your pinches show *blocks new pinch*,
-lower it until real pinches engage and fists still don't.
+- **Footer.** It says **Holding: <title>** (or **Dragging: <title>**) while a
+  ghost is in your hand or on the mouse, with what letting go will do. Banish
+  and Jar are disabled meanwhile, so they can't hit a different, older
+  selection.
+- **Fist and palm ring.** Holding a fist (undo, 0.6 s) or an open palm
+  (pause or resume, 1 s) shows a ring near your hand and a meter in the
+  header. Both come from the state machine's own hold timer, so they reset if
+  tracking drops and never refill after the action fires. For screen readers,
+  the meter's value changes only in 10% steps.
+- **Releasing.** A small ring shows while a release is being confirmed.
+
+## Tuning (optional)
+
+The defaults are meant to work without tuning, and the controlled default demo
+and the ASL replay at `ba8b27f` used untouched defaults. The tuning panel
+(`?debug=1`, or **Spellbook → Tuning panel**) is still there if your camera or
+hand needs it:
+- It shows the live classifier values and has sliders for every threshold.
+- Values are saved in `localStorage`. **Reset to defaults** clears them, and
+  **Copy thresholds** exports them.
+- Changes are clamped to safe ranges, and confidence never goes below 0.7.
 
 ## Mouse and keyboard
 
