@@ -30,6 +30,30 @@ const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D;
 const video = document.getElementById('cam') as HTMLVideoElement;
 const bottomHud = document.querySelector('.hud-bottom') as HTMLElement;
+const topHud = document.querySelector('.hud-top') as HTMLElement;
+const cameraHelp = document.getElementById('camera-help') as HTMLElement;
+
+const cssVars = new Map<string, number>();
+/** Sets a px CSS variable on :root, only when it changes. */
+function setVar(name: string, px: number): void {
+  const v = Math.round(px);
+  if (cssVars.get(name) === v) return;
+  cssVars.set(name, v);
+  document.documentElement.style.setProperty(name, `${v}px`);
+}
+/** Lets overlays (the tuning panel) start where the ghost field starts. */
+function setFieldTop(px: number): void {
+  setVar('--field-top', px);
+}
+
+let lastField = '';
+/** Exposes the ghost field rectangle as data-field="x,y,w,h" (used by tests to aim clicks). */
+function publishField(r: Rect): void {
+  const v = [r.x, r.y, r.w, r.h].map((n) => n.toFixed(2)).join(',');
+  if (v === lastField) return;
+  lastField = v;
+  canvas.dataset.field = v;
+}
 
 const windowParam = Number.parseInt(new URLSearchParams(location.search).get('window') ?? '', 10);
 const windowId = Number.isSafeInteger(windowParam) && windowParam >= 0 ? windowParam : null;
@@ -41,6 +65,27 @@ motionQuery.addEventListener('change', () => {
 });
 
 let tabs: GhostTab[] = [];
+/** True once the first tab list has arrived (so "0 tabs" means 0, not "unknown"). */
+let tabsLoaded = false;
+
+// "Use the mouse" is remembered for this console tab only (sessionStorage, no permission).
+const MOUSE_ONLY_KEY = 'spellcaster.mouseOnly';
+let mouseOnly = (() => {
+  try {
+    return sessionStorage.getItem(MOUSE_ONLY_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+function setMouseOnly(v: boolean): void {
+  mouseOnly = v;
+  try {
+    if (v) sessionStorage.setItem(MOUSE_ONLY_KEY, '1');
+    else sessionStorage.removeItem(MOUSE_ONLY_KEY);
+  } catch {
+    // Storage unavailable: the choice still holds for this page.
+  }
+}
 let tabsById = new Map<string, GhostTab>();
 let score = EMPTY_SCORE;
 let ix = initialState();
@@ -125,10 +170,21 @@ const hud = new Hud({
     sound.enabled = !sound.enabled;
     hud.setSound(sound.enabled);
   },
-  onEnd: () => endHunt(),
-  onRetryCamera: () => void startHunt(),
-  onHuntAgain: () => {
-    if (ended) void startHunt();
+  onEnd: () => {
+    if (ended) hud.showSummary(summarize(score));
+    else endHunt();
+  },
+  onRetryCamera: () => {
+    // Explicit request: forget "mouse only" and try the camera now.
+    setMouseOnly(false);
+    void startHunt();
+  },
+  onUseMouse: () => setMouseOnly(true),
+  onContinue: () => {
+    ended = false;
+    hud.setEnded(false);
+    // Respect the mouse choice: no camera start, no permission prompt.
+    if (!mouseOnly) void startHunt();
   },
 });
 
@@ -166,6 +222,7 @@ async function refreshTabs(): Promise<void> {
       return;
     }
     tabs = [...res.tabs].sort((a, b) => a.index - b.index);
+    tabsLoaded = true;
     tabsById = new Map(tabs.map((t) => [String(t.id), t]));
     const ids = new Set(tabsById.keys());
     if (knownIds) for (const id of ids) if (!knownIds.has(id)) appearAt.set(id, performance.now());
@@ -320,6 +377,7 @@ function handleEvents(events: readonly InteractionEvent[], flickDir: Point): voi
 async function startHunt(): Promise<void> {
   if (cameraStarting) return; // Retry pressed, or permission granted, while a start is in flight.
   ended = false;
+  hud.setEnded(false);
   ix = initialState();
   hud.setPaused(false);
   hud.setGesture('Waking the mirror…');
@@ -348,11 +406,12 @@ function endHunt(): void {
   cameraOn = false;
   stopCamera(video);
   ix = initialState();
+  hud.setEnded(true);
   hud.showSummary(summarize(score));
 }
 
 void watchCameraPermission((state) => {
-  if (state === 'granted' && !cameraOn && !cameraStarting && !ended) void startHunt();
+  if (state === 'granted' && !cameraOn && !cameraStarting && !ended && !mouseOnly) void startHunt();
 });
 
 // ---------- Frame loop ----------
@@ -404,7 +463,7 @@ function updateHudText(): void {
   }
   if (!cameraOn) {
     hud.setGesture(ended ? 'Ended' : 'Mouse mode');
-    hud.setStatus(ended ? '' : 'Camera off. Click ghosts instead.');
+    hud.setStatus(ended ? 'Continue from the summary, or Try camera' : 'Click a ghost to select it');
     return;
   }
   if (!tracker) {
@@ -442,12 +501,24 @@ function frame(): void {
   const vp = { w: cssW, h: cssH };
   jar = jarRect(vp);
   const visible = visibleTabs();
+  // Reserve the real HUD areas so ghosts and labels never sit under them.
+  const footerTop = bottomHud.getBoundingClientRect().top;
+  const headerBottom = topHud.getBoundingClientRect().bottom + 8;
+  setVar('--header-bottom', headerBottom);
+  let fieldTop = headerBottom;
+  if (hud.cameraHelpVisible) fieldTop = Math.max(fieldTop, cameraHelp.getBoundingClientRect().bottom + 8);
+  setFieldTop(fieldTop);
+  const area = playArea(vp, { left: tuning.fit(footerTop), top: fieldTop, bottom: vp.h - footerTop + 8 });
+  publishField(area);
   slots = layoutGhosts(
     visible.map((t) => String(t.id)),
-    playArea(vp, { left: tuning.fit(bottomHud.getBoundingClientRect().top) }),
+    area,
     perfNow,
     { reducedMotion },
   );
+  hud.setTabsLeft(tabsLoaded ? visible.length : null);
+  hud.setEmpty(tabsLoaded && windowId !== null && visible.length === 0 && pending.size === 0);
+  hud.setCameraOffer(!cameraOn && !cameraStarting);
 
   let transform = null;
   if (cameraOn && video.videoWidth > 0) transform = viewTransform(video.videoWidth, video.videoHeight, vp.w, vp.h);
@@ -576,7 +647,9 @@ function frame(): void {
 hud.setScore(score);
 hud.setSelection(null);
 hud.setSound(sound.enabled);
+hud.setTabsLeft(null);
 if (windowId === null) hud.toast('Open Spellcaster from its toolbar icon to haunt a window.', 8000);
 void refreshTabs();
-void startHunt();
+// A remembered "Use the mouse" choice means no camera start (and no prompt) on reload.
+if (!mouseOnly) void startHunt();
 requestAnimationFrame(frame);

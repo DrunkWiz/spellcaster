@@ -25,7 +25,14 @@ export const HUD_TOP_PX = 96;
 export const EDGE_PX = 16;
 /** Box height / width: body (1.0) plus label (0.42). */
 export const BOX_ASPECT = 1.42;
+/** Share of a cell's width a ghost box may use (the rest is horizontal drift room). */
 export const BOX_FILL = 0.7;
+/** Share of a cell's height a ghost box may use (less vertical drift, so rows pack tighter). */
+export const BOX_FILL_H = 0.85;
+/** From this many ghosts, prefer two or more rows over one stretched row… */
+export const MULTI_ROW_FROM = 5;
+/** …as long as ghosts stay at least this fraction of the largest possible size. */
+export const MULTI_ROW_MIN_SIZE = 0.75;
 export const MAX_BOX_W = 200;
 /** Fraction of the free space in a cell that drift may use. */
 export const DRIFT_FILL = 0.8;
@@ -36,10 +43,16 @@ export function jarRect(vp: Viewport): Rect {
   return { x: vp.w - s - 24, y: vp.h - h - 20, w: s, h };
 }
 
-/** Space reserved by an overlay (for example the tuning panel), in px from each edge. */
+/**
+ * Space reserved by overlays, in px from each viewport edge: the tuning panel
+ * (left), the header and any docked help banner (top), and the footer
+ * (bottom). Missing or invalid values reserve nothing extra.
+ */
 export interface Insets {
   readonly left?: number;
   readonly right?: number;
+  readonly top?: number;
+  readonly bottom?: number;
 }
 
 const insetPx = (v: number | undefined): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
@@ -51,21 +64,42 @@ const insetPx = (v: number | undefined): number => (typeof v === 'number' && Num
  */
 export function playArea(vp: Viewport, insets: Insets = {}): Rect {
   const jar = jarRect(vp);
-  const top = Math.min(HUD_TOP_PX, vp.h * 0.25);
   const left = Math.max(EDGE_PX, insetPx(insets.left));
   const right = Math.max(EDGE_PX, insetPx(insets.right));
   const w = Math.max(1, vp.w - left - right);
   const x = Math.min(left, Math.max(0, vp.w - w));
-  const h = Math.max(1, jar.y - 12 - top);
-  return { x, y: top, w, h };
+  // Never below the bottom edge of the jar row or above the footer.
+  const bottomY = Math.min(jar.y - 12, vp.h - Math.max(EDGE_PX, insetPx(insets.bottom)));
+  const wantTop = Math.max(Math.min(HUD_TOP_PX, vp.h * 0.25), insetPx(insets.top));
+  const top = Math.max(0, Math.min(wantTop, bottomY - 1));
+  const h = Math.max(1, bottomY - top);
+  return { x, y: Math.min(top, Math.max(0, vp.h - h)), w, h };
 }
 
-function gridFor(n: number, area: Rect): { cols: number; rows: number } {
-  let best = { cols: 1, rows: n, s: -1 };
-  for (let cols = 1; cols <= n; cols++) {
+/** Ghost box width for a grid, after the fill factors and the size cap. */
+function boxWidth(area: Rect, cols: number, rows: number): number {
+  return Math.min((area.w / cols) * BOX_FILL, ((area.h / rows) * BOX_FILL_H) / BOX_ASPECT, MAX_BOX_W);
+}
+
+/**
+ * Picks the grid. Normally the one giving the largest ghosts. From
+ * MULTI_ROW_FROM ghosts, a multi-row grid wins when its ghosts are at least
+ * MULTI_ROW_MIN_SIZE of the largest, so 6–12 tabs don't become one long row
+ * with empty space above and below. Ties prefer fewer empty cells.
+ */
+export function gridFor(n: number, area: Rect): { cols: number; rows: number } {
+  const options = Array.from({ length: Math.max(1, n) }, (_, i) => {
+    const cols = i + 1;
     const rows = Math.ceil(n / cols);
-    const s = Math.min(area.w / cols, area.h / rows / BOX_ASPECT);
-    if (s > best.s) best = { cols, rows, s };
+    return { cols, rows, s: boxWidth(area, cols, rows), empty: cols * rows - n };
+  });
+  const better = (a: (typeof options)[0], b: (typeof options)[0]) => a.s > b.s + 1e-9 || (Math.abs(a.s - b.s) <= 1e-9 && a.empty < b.empty);
+  let best = options[0]!;
+  for (const o of options) if (better(o, best)) best = o;
+  if (n >= MULTI_ROW_FROM && best.rows === 1) {
+    let multi: (typeof options)[0] | null = null;
+    for (const o of options) if (o.rows >= 2 && o.s >= best.s * MULTI_ROW_MIN_SIZE && (!multi || better(o, multi))) multi = o;
+    if (multi) best = multi;
   }
   return { cols: best.cols, rows: best.rows };
 }
@@ -81,7 +115,7 @@ export function layoutGhosts(
   const { cols, rows } = gridFor(n, area);
   const cellW = area.w / cols;
   const cellH = area.h / rows;
-  const boxW = Math.min(cellW * BOX_FILL, (cellH * BOX_FILL) / BOX_ASPECT, MAX_BOX_W);
+  const boxW = boxWidth(area, cols, rows);
   const boxH = boxW * BOX_ASPECT;
   const ampX = ((cellW - boxW) / 2) * DRIFT_FILL;
   const ampY = ((cellH - boxH) / 2) * DRIFT_FILL;

@@ -44,6 +44,12 @@ the oldest tab cleared and its age, and total ectoplasm.
 ## Must always hold
 - The HUD always shows **"Video never leaves this device."** This must be
   literally true: no network calls of any kind.
+- HUD style: graphite surfaces and hairlines, no panel glow. Mint is for the
+  ghosts and jar; amber is the one accent (selection, keycaps, primary,
+  focus). Never fabricate counts or impact statistics in the UI.
+- "Use the mouse" is remembered for the console tab (sessionStorage).
+  Continue and reload must not start the camera until the user presses Try
+  camera.
 - Every action also works with the mouse: click to select, drag to the jar,
   Banish button, Ctrl/Cmd+Z undo.
 - Camera denied: explain how to allow it and keep the ghosts usable by mouse.

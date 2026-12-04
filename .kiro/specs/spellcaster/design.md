@@ -318,6 +318,20 @@ tracker's MediaPipe thresholds are updated with `setOptions`.
   `scripts/dist-rules.mjs` before the `mediapipe/` exemption is applied.
   Paths containing `..` are never exempt.
 
+## Phase 9 notes (UI polish)
+
+- **Layout.** Box width is `min(cellW × 0.7, cellH × 0.85 / 1.42, 200)`.
+  `gridFor` picks the grid with the largest ghosts. From 5 ghosts it prefers a
+  multi-row grid when ghosts keep at least 75% of that size; ties prefer fewer
+  empty cells. `playArea(vp, {left, top, bottom})` gets its insets from the
+  real header and help-banner bottom, the footer top, and the tuning panel's
+  right edge, measured every frame in `main.ts`. The result is published as
+  `#scene[data-field]`.
+- **HUD state.** `mouseOnly` (sessionStorage `spellcaster.mouseOnly`) is set
+  by Use the mouse and cleared by Try camera. While it is set, start-up,
+  Continue and the permission watcher never call `getUserMedia`. The summary
+  dialog only resumes when `returnValue === 'continue'`.
+
 ## Error handling
 
 - A camera error shows a help panel with retry and keeps mouse mode working.

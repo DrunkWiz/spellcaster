@@ -3,8 +3,8 @@
 // its "no hand" state. Real-hand values are NOT validated here.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { layoutGhosts, playArea } from '../../src/core/layout';
-import { ghostTabs, launch, type Harness } from './harness';
+import { layoutGhosts } from '../../src/core/layout';
+import { ghostTabs, launch, type Harness, fieldArea } from './harness';
 import type { Page } from 'playwright';
 
 const KEY = 'spellcaster.thresholds.v1';
@@ -138,7 +138,7 @@ for (const viewport of [
       const vp = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
       const tabs = await ghostTabs(h);
       expect(tabs.length).toBe(14);
-      const slots = layoutGhosts(tabs.map((t) => t.id), playArea(vp, { left: panel.x + panel.width + 8 }), 0, { reducedMotion: true });
+      const slots = layoutGhosts(tabs.map((t) => t.id), await fieldArea(page), 0, { reducedMotion: true });
       for (const [i, s] of slots.entries()) {
         const box = { x: s.box.x, y: s.box.y, width: s.box.w, height: s.box.h };
         expect(intersects(box, panel), `ghost ${i} overlaps the panel`).toBe(false);
@@ -170,7 +170,7 @@ for (const viewport of [
       await page.waitForTimeout(100);
       const vp = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
       const tabs = await ghostTabs(h);
-      const s0 = layoutGhosts(tabs.map((t) => t.id), playArea(vp), 0, { reducedMotion: true })[0]!;
+      const s0 = layoutGhosts(tabs.map((t) => t.id), await fieldArea(page), 0, { reducedMotion: true })[0]!;
       await page.mouse.click(s0.box.x + s0.box.w / 2, s0.box.y + s0.box.w / 2);
       expect(await page.textContent('#selection')).toBe(`Selected: ${tabs[0]!.title}`);
     });
@@ -184,7 +184,7 @@ for (const viewport of [
       const panel = (await page.locator('#tuning').boundingBox()) as Box;
       const vp = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
       // Layout at t = 0 with reducedMotion equals the layout at any time only if there is no drift.
-      const slots = layoutGhosts(tabs.map((t) => t.id), playArea(vp, { left: panel.x + panel.width + 8 }), 0, { reducedMotion: true });
+      const slots = layoutGhosts(tabs.map((t) => t.id), await fieldArea(page), 0, { reducedMotion: true });
       for (const wait of [300, 1500]) {
         await page.waitForTimeout(wait);
         for (const i of [0, slots.length - 1]) {

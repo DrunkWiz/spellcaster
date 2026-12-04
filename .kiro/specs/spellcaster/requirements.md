@@ -252,6 +252,30 @@ my own hand, because the defaults were only checked against synthetic hands.
 5. A report SHALL list measured results and everything not validated, and
    SHALL NOT count a blank fake camera or still photos as webcam validation.
 
+## Requirement 16: Judge-focused UI polish
+
+1. The HUD SHALL use quiet neutral surfaces and hairlines, with no glow or
+   coloured shadows on panels, one accent colour (amber) for selection,
+   keycaps, primary actions and focus, and readable text meeting WCAG AA. It
+   SHALL fit without wrapping at 1366×768, 1280×720 and 1024×600.
+2. The HUD SHALL show the current number of eligible (closable) tabs, and a
+   concise helper explaining that Banish closes a tab, Jar bookmarks it then
+   closes it, Undo brings it back, and pinned or audio tabs are protected.
+   Action buttons SHALL have descriptive titles and keycaps.
+3. With no camera, the help SHALL make "Use the mouse" the primary action,
+   and SHALL show permission steps only when permission was denied. An
+   explicit mouse choice SHALL be remembered for the console tab and SHALL
+   NOT be overridden by Continue or a reload. "Try camera" SHALL stay
+   available and SHALL clear the choice.
+4. With no eligible ghosts, the field SHALL show an empty state with Undo
+   and summary actions. The summary SHALL lead with the real total, keep the
+   oldest-tab and ectoplasm lines, and offer an explicit Continue. Escape or
+   Close SHALL NOT restart the camera.
+5. Typical 6–12 ghosts SHALL use two or more rows where they stay a usable
+   size. Ghosts SHALL never be laid out under the header, help banner,
+   footer, tuning panel or jar. Tab order and the 1–60 ghost guarantees SHALL
+   hold.
+
 ## Known deviation
 
 The brief asks for the *lite* hand model. MediaPipe only publishes one

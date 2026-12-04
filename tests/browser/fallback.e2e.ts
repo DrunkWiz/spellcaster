@@ -2,8 +2,8 @@
 // and audible-tab protection with REAL tab audio (not mocked).
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { jarRect, layoutGhosts, playArea } from '../../src/core/layout';
-import { countTabs, ghostTabs, launch, type Harness } from './harness';
+import { jarRect, layoutGhosts } from '../../src/core/layout';
+import { countTabs, ghostTabs, launch, type Harness, fieldArea } from './harness';
 import type { Page } from 'playwright';
 
 for (const camera of ['missing', 'denied'] as const) {
@@ -36,7 +36,7 @@ for (const camera of ['missing', 'denied'] as const) {
     it('click + Banish, Ctrl+Z, drag to jar, Undo button and End all work without a camera', async () => {
       const vp = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
       let tabs = await ghostTabs(h);
-      let s = layoutGhosts(tabs.map((t) => t.id), playArea(vp), 0, { reducedMotion: true });
+      let s = layoutGhosts(tabs.map((t) => t.id), await fieldArea(page), 0, { reducedMotion: true });
       await page.mouse.click(s[0]!.box.x + s[0]!.box.w / 2, s[0]!.box.y + s[0]!.box.w / 2);
       expect(await page.textContent('#selection')).toBe(`Selected: ${tabs[0]!.title}`);
       await page.click('#btn-banish');
@@ -47,7 +47,7 @@ for (const camera of ['missing', 'denied'] as const) {
 
       await page.waitForTimeout(500);
       tabs = await ghostTabs(h);
-      s = layoutGhosts(tabs.map((t) => t.id), playArea(vp), 0, { reducedMotion: true });
+      s = layoutGhosts(tabs.map((t) => t.id), await fieldArea(page), 0, { reducedMotion: true });
       const jr = jarRect(vp);
       const from = { x: s[1]!.box.x + s[1]!.box.w / 2, y: s[1]!.box.y + s[1]!.box.w / 2 };
       await page.mouse.move(from.x, from.y);

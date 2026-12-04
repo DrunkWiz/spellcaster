@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { rectOverlapArea } from '../../src/core/geometry';
-import { jarRect, layoutGhosts, playArea, truncateTitle } from '../../src/core/layout';
+import { gridFor, jarRect, layoutGhosts, playArea, truncateTitle } from '../../src/core/layout';
 
 const EPS = 1e-6;
 
@@ -88,6 +88,72 @@ describe('layout', () => {
       expect(a.x + a.w).toBeLessThanOrEqual(vp.w);
     }
     expect(playArea(vp, {})).toEqual(playArea(vp));
+  });
+
+  it('6 to 12 ghosts at laptop sizes use at least two rows, and ghosts stay a usable size', () => {
+    for (const [w, h] of [
+      [1366, 768],
+      [1280, 720],
+      [1024, 600],
+    ] as const) {
+      const area = playArea({ w, h }, { top: 72, bottom: 96 });
+      for (let n = 6; n <= 12; n++) {
+        const g = gridFor(n, area);
+        expect(g.rows, `${n} ghosts at ${w}x${h}`).toBeGreaterThanOrEqual(2);
+        const slots = layoutGhosts(Array.from({ length: n }, (_, i) => `t${i}`), area, 0, { reducedMotion: true });
+        expect(slots[0]!.box.w).toBeGreaterThanOrEqual(60);
+      }
+    }
+  });
+
+  it('fewer than 5 ghosts keep the largest-ghost grid (a short row is fine)', () => {
+    const area = playArea({ w: 1366, h: 768 });
+    expect(gridFor(3, area)).toEqual({ cols: 3, rows: 1 });
+  });
+
+  it('property: tab order is preserved (row-major reading order) under reduced motion', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 60 }), fc.integer({ min: 640, max: 3840 }), fc.integer({ min: 480, max: 2160 }), (n, w, h) => {
+        const slots = layoutGhosts(Array.from({ length: n }, (_, i) => `t${i}`), playArea({ w, h }, { top: 72, bottom: 96 }), 0, { reducedMotion: true });
+        slots.forEach((s, i) => expect(s.id).toBe(`t${i}`));
+        for (let i = 1; i < n; i++) {
+          const a = slots[i - 1]!.box;
+          const b = slots[i]!.box;
+          // Either the same row, further right, or a lower row.
+          if (Math.abs(a.y - b.y) < 1e-6) expect(b.x).toBeGreaterThan(a.x);
+          else expect(b.y).toBeGreaterThan(a.y);
+        }
+      }),
+    );
+  });
+
+  it('property: top and bottom insets (header, help banner, footer) are never covered', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 60 }),
+        fc.integer({ min: 640, max: 3840 }),
+        fc.integer({ min: 480, max: 2160 }),
+        fc.integer({ min: 0, max: 200 }),
+        fc.integer({ min: 0, max: 200 }),
+        fc.double({ min: 0, max: 1e12, noNaN: true }),
+        (n, w, h, top, bottom, now) => {
+          const area = playArea({ w, h }, { top, bottom });
+          const slots = layoutGhosts(Array.from({ length: n }, (_, i) => `t${i}`), area, now, { reducedMotion: false });
+          for (const s of slots) {
+            expect(s.box.y).toBeGreaterThanOrEqual(Math.min(top, area.y) - EPS);
+            expect(s.box.y + s.box.h).toBeLessThanOrEqual(Math.max(h - bottom, area.y + area.h) + EPS);
+            expect(s.box.y + s.box.h).toBeLessThanOrEqual(h + EPS);
+            expect(s.box.y).toBeGreaterThanOrEqual(-EPS);
+          }
+          // When the insets leave room, the area respects them exactly.
+          if (h - bottom - top > 50 && jarRect({ w, h }).y - 12 > top + 50) {
+            expect(area.y).toBeGreaterThanOrEqual(top);
+            expect(area.y + area.h).toBeLessThanOrEqual(h - bottom + EPS);
+          }
+        },
+      ),
+      { numRuns: 300 },
+    );
   });
 
   it('reduced motion means no drift', () => {

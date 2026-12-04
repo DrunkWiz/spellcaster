@@ -74,3 +74,12 @@ phase 3) before any visual polish. Commit and push to `main` after each phase.
 - [x] 8.4 Defect: a thumbs-up classified as fist and could undo. Added the scale/mirror-invariant thumb gap (`thumbOutGap` 0.5, tunable, shown in the panel), with real-photo regression tests and synthetic invariance and ambiguity tests. _Req 15.3_
 - [x] 8.5 `tests/browser/fallback.e2e.ts`: camera missing and denied, with full mouse fallback; audible-tab protection with real unmuted audio (skips if there is no audio device). _Req 15.4_
 - [x] 8.6 `docs/real-hand-validation.md` report. README, steering and submission draft updated. Commit "Phase 8".
+
+## Phase 9: Judge-focused UI polish
+
+- [x] 9.1 Quiet HUD: graphite and hairlines, no panel glow, amber accent, 4 px spacing scale, responsive header and footer (1366/1280/1024). Contrast test extended (primary, keycaps, no shadows). _Req 16.1_
+- [x] 9.2 Tabs-to-clear count, helper copy, keycaps, button titles and `aria-keyshortcuts`. _Req 16.2_
+- [x] 9.3 Camera help banner docked under the header; permission steps only when denied; mouse choice remembered (sessionStorage); footer Try camera. _Req 16.3_
+- [x] 9.4 Empty state; summary with a prominent total, Continue and Close; Escape never restarts the camera; End becomes Summary after ending. _Req 16.4_
+- [x] 9.5 Layout: `gridFor` prefers two or more rows for 5+ ghosts when they keep at least 75% size; `playArea` takes measured top and bottom insets; the field is published as `data-field` for tests. Property tests for tab order and insets. _Req 16.5_
+- [x] 9.6 `tests/browser/ui.e2e.ts`, with existing browser tests aiming via the real field. Before/after screenshots in `docs/ui-review/`. Commit "Phase 9".

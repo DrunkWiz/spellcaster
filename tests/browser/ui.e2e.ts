@@ -1,0 +1,237 @@
+// UI review checks: tab count, empty state, mouse preference, summary
+// dismissal, help banner, and HUD/field composition at laptop sizes.
+// Isolated Playwright Chromium profile, disposable data: tabs, fake or no camera.
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { jarRect, layoutGhosts } from '../../src/core/layout';
+import { countTabs, fieldArea, ghostTabs, launch, type Harness } from './harness';
+import type { Page } from 'playwright';
+
+type Box = { x: number; y: number; width: number; height: number };
+const hit = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/** Counts getUserMedia calls in every page of the profile (installed before any navigation). */
+async function countCameraCalls(h: Harness): Promise<void> {
+  await h.ctx.addInitScript(() => {
+    const md = navigator.mediaDevices;
+    if (!md?.getUserMedia) return;
+    const real = md.getUserMedia.bind(md);
+    const w = window as unknown as { __gum: number };
+    w.__gum = 0;
+    md.getUserMedia = (c?: MediaStreamConstraints) => {
+      w.__gum++;
+      return real(c);
+    };
+  });
+}
+const gum = (p: Page) => p.evaluate(() => (window as unknown as { __gum?: number }).__gum ?? 0);
+
+describe('no camera: mouse choice is remembered and never triggers a camera retry', () => {
+  let h: Harness;
+  let page: Page;
+  beforeAll(async () => {
+    h = await launch({ width: 1024, height: 600 }, { camera: 'missing' });
+    await countCameraCalls(h);
+    for (const t of ['Mouse A', 'Mouse B']) await h.addTab(t);
+    page = await h.openConsole('', { reducedMotion: true });
+  }, 120_000);
+  afterAll(async () => h?.close());
+
+  it('missing camera: no permission steps or settings link; Use the mouse is the primary action', async () => {
+    expect(await page.textContent('#camera-help-title')).toBe('No camera found');
+    expect(await page.isHidden('#camera-help-denied')).toBe(true);
+    expect(await page.isVisible('text=chrome://settings')).toBe(false);
+    expect(await page.getAttribute('#btn-dismiss', 'class')).toContain('primary');
+    // The banner sits below the header and above the ghost field, never over a ghost.
+    const banner = (await page.locator('#camera-help').boundingBox()) as Box;
+    const field = await fieldArea(page);
+    expect(field.y).toBeGreaterThanOrEqual(banner.y + banner.height);
+  });
+
+  it('Use the mouse → End → Escape → Continue → reload: never asks for the camera again', async () => {
+    const before = await gum(page);
+    expect(before).toBe(1);
+    await page.click('#btn-dismiss');
+    expect(await page.isHidden('#camera-help')).toBe(true);
+    expect(await page.isVisible('#btn-camera')).toBe(true); // explicit Try camera stays discoverable
+
+    await page.click('#btn-end');
+    expect(await page.evaluate(() => (document.getElementById('summary') as HTMLDialogElement).open)).toBe(true);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => (document.getElementById('summary') as HTMLDialogElement).open)).toBe(false);
+    expect(await page.textContent('#gesture')).toBe('Ended');
+    expect(await page.textContent('#btn-end')).toBe('Summary');
+
+    await page.click('#btn-end'); // reopens the summary
+    await page.click('#btn-again'); // Continue
+    await page.waitForTimeout(500);
+    expect(await page.textContent('#gesture')).toBe('Mouse mode');
+    expect(await page.isHidden('#camera-help')).toBe(true);
+
+    await page.reload();
+    await page.waitForFunction(() => document.getElementById('gesture')?.textContent === 'Mouse mode', null, { timeout: 30_000 });
+    await page.waitForTimeout(800);
+    expect(await gum(page)).toBe(0); // fresh page: zero camera requests
+    expect(await page.isHidden('#camera-help')).toBe(true);
+  });
+
+  it('explicit Try camera clears the preference and does try again', async () => {
+    await page.click('#btn-camera');
+    await expect.poll(() => gum(page)).toBe(1);
+    await expect.poll(() => page.isVisible('#camera-help')).toBe(true);
+    expect(await page.evaluate(() => sessionStorage.getItem('spellcaster.mouseOnly'))).toBeNull();
+  });
+
+  it('no external requests or page errors', () => {
+    expect(h.externalRequests).toEqual([]);
+    expect(h.pageErrors).toEqual([]);
+  });
+});
+
+describe('fake camera: summary Escape does not silently restart the camera; Continue does', () => {
+  let h: Harness;
+  let page: Page;
+  beforeAll(async () => {
+    h = await launch({ width: 1280, height: 720 });
+    await countCameraCalls(h);
+    await h.addTab('Camera tab');
+    page = await h.openConsole('', { reducedMotion: true });
+  }, 120_000);
+  afterAll(async () => h?.close());
+
+  it('End stops the camera; Escape keeps it off; Continue turns it back on', async () => {
+    expect(await gum(page)).toBe(1);
+    await page.click('#btn-end');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => !!(document.getElementById('cam') as HTMLVideoElement).srcObject)).toBe(false);
+    expect(await gum(page)).toBe(1);
+    await page.click('#btn-end');
+    await page.click('#btn-again');
+    await expect.poll(() => gum(page)).toBe(2);
+    await page.waitForFunction(() => document.getElementById('gesture')?.textContent === 'Raise one hand', null, { timeout: 30_000 });
+  });
+
+  it('no external requests or page errors', () => {
+    expect(h.externalRequests).toEqual([]);
+    expect(h.pageErrors).toEqual([]);
+  });
+});
+
+describe('tab count, empty state and honest helper copy', () => {
+  let h: Harness;
+  let page: Page;
+  beforeAll(async () => {
+    h = await launch({ width: 1366, height: 768 }, { camera: 'missing' });
+    for (const t of ['Count A', 'Count B', 'Pinned keep']) await h.addTab(t);
+    await h.sw.evaluate(async () => {
+      const [t] = await chrome.tabs.query({ title: 'Pinned keep' });
+      await chrome.tabs.update(t!.id!, { pinned: true });
+    });
+    page = await h.openConsole('', { reducedMotion: true });
+    await page.click('#btn-dismiss');
+  }, 120_000);
+  afterAll(async () => h?.close());
+
+  it('counts only closable tabs (not pinned, not the console)', async () => {
+    await expect.poll(() => page.textContent('#tabs-left')).toBe('2');
+    expect(await page.textContent('#tabs-left-label')).toBe('tabs to clear');
+    expect(await page.textContent('.helper')).toMatch(/Banish.*closes.*Jar.*bookmarks.*closes.*Undo.*back.*Pinned tabs and tabs playing sound/s);
+  });
+
+  it('buttons say what they do, with keycaps and shortcuts', async () => {
+    for (const [id, key] of [
+      ['#btn-banish', 'Del'],
+      ['#btn-jar', 'J'],
+      ['#btn-undo', 'Ctrl Z'],
+    ] as const) {
+      expect(await page.textContent(`${id} kbd`)).toBe(key);
+      expect(await page.getAttribute(id, 'aria-keyshortcuts')).toBeTruthy();
+    }
+    expect(await page.getAttribute('#btn-banish', 'title')).toMatch(/close/i);
+    expect(await page.getAttribute('#btn-jar', 'title')).toMatch(/bookmark.*then close/i);
+    expect(await page.getAttribute('#btn-undo', 'title')).toMatch(/reopen/i);
+  });
+
+  it('clearing every tab shows the empty state; Undo last brings one back', async () => {
+    expect(await page.isHidden('#empty-state')).toBe(true);
+    await page.focus('#scene');
+    for (const t of ['Count A', 'Count B']) {
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('Delete');
+      await expect.poll(() => countTabs(h, t)).toBe(0);
+    }
+    await expect.poll(() => page.isVisible('#empty-state')).toBe(true);
+    expect(await page.textContent('#tabs-left')).toBe('0');
+    expect(await page.isVisible('#btn-empty-undo')).toBe(true);
+    await page.click('#btn-empty-undo');
+    await expect.poll(() => countTabs(h, 'Count B'), { timeout: 5000 }).toBe(1);
+    await expect.poll(() => page.isHidden('#empty-state')).toBe(true);
+    expect(await page.textContent('#tabs-left-label')).toBe('tab to clear');
+    expect(await countTabs(h, 'Pinned keep')).toBe(1);
+  });
+
+  it('summary leads with the real total and keeps oldest-tab and ectoplasm lines', async () => {
+    await page.click('#btn-end');
+    expect(await page.textContent('#sum-cleared')).toBe('1'); // 2 banished, 1 undone
+    expect(await page.textContent('#sum-cleared-label')).toBe('tab cleared');
+    expect(await page.textContent('#sum-oldest')).toMatch(/^Count A \(/);
+    expect(await page.textContent('#sum-ecto')).toBe('1');
+  });
+});
+
+for (const [w, hgt] of [
+  [1366, 768],
+  [1280, 720],
+  [1024, 600],
+] as const) {
+  describe(`composition at ${w}x${hgt} with 9 tabs`, () => {
+    let h: Harness;
+    let page: Page;
+    beforeAll(async () => {
+      h = await launch({ width: w, height: hgt });
+      for (let i = 1; i <= 9; i++) await h.addTab(`Ghost tab ${i}`);
+      page = await h.openConsole('', { reducedMotion: true });
+      await page.waitForTimeout(400);
+    }, 120_000);
+    afterAll(async () => h?.close());
+
+    it('ghosts use two or more rows and never touch the header, footer or jar', async () => {
+      const tabs = await ghostTabs(h);
+      const slots = layoutGhosts(tabs.map((t) => t.id), await fieldArea(page), 0, { reducedMotion: true });
+      expect(new Set(slots.map((s) => Math.round(s.box.y))).size).toBeGreaterThanOrEqual(2);
+      const header = (await page.locator('.hud-top').boundingBox()) as Box;
+      const footer = (await page.locator('.hud-bottom').boundingBox()) as Box;
+      const jr = jarRect({ w, h: hgt });
+      const jar = { x: jr.x, y: jr.y, width: jr.w, height: jr.h };
+      for (const [i, s] of slots.entries()) {
+        const b = { x: s.box.x, y: s.box.y, width: s.box.w, height: s.box.h };
+        for (const [name, o] of [['header', header], ['footer', footer], ['jar', jar]] as const) expect(hit(b, o), `ghost ${i} under the ${name}`).toBe(false);
+        const cx = s.box.x + s.box.w / 2;
+        const cy = s.box.y + s.box.w / 2;
+        expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.id, [cx, cy])).toBe('scene');
+      }
+      // Tab order: reading order equals tab order.
+      await page.mouse.click(slots[0]!.box.x + slots[0]!.box.w / 2, slots[0]!.box.y + slots[0]!.box.w / 2);
+      expect(await page.textContent('#selection')).toBe(`Selected: ${tabs[0]!.title}`);
+    });
+
+    it('header and footer fit on their rows without wrapping or overflowing', async () => {
+      const m = await page.evaluate(() => {
+        const head = document.querySelector('.hud-top') as HTMLElement;
+        const btns = document.querySelector('.hud-bottom .buttons') as HTMLElement;
+        const ys = [...btns.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => Math.round(b.getBoundingClientRect().top));
+        return { headH: head.getBoundingClientRect().height, headOverflow: head.scrollWidth > head.clientWidth + 1, buttonRows: new Set(ys).size };
+      });
+      expect(m.headH).toBeLessThanOrEqual(72);
+      expect(m.headOverflow).toBe(false);
+      expect(m.buttonRows).toBe(1);
+    });
+
+    it('no external requests or page errors', () => {
+      expect(h.externalRequests).toEqual([]);
+      expect(h.pageErrors).toEqual([]);
+    });
+  });
+}

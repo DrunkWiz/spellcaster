@@ -174,3 +174,14 @@ export function ghostTabs(h: Harness): Promise<{ id: string; title: string }[]> 
       .map((t) => ({ id: String(t.id), title: t.title ?? '' }));
   }, h.windowId);
 }
+
+/**
+ * The ghost field the app actually laid out this frame (data-field="x,y,w,h"
+ * on #scene), which accounts for the real header, help banner, footer and
+ * tuning panel. Use it with layoutGhosts(..., reducedMotion: true) to aim clicks.
+ */
+export async function fieldArea(page: Page): Promise<{ x: number; y: number; w: number; h: number }> {
+  const raw = await page.waitForFunction(() => document.getElementById('scene')?.dataset.field ?? '', null, { timeout: 5000 });
+  const [x, y, w, h] = String(await raw.jsonValue()).split(',').map(Number) as [number, number, number, number];
+  return { x, y, w, h };
+}

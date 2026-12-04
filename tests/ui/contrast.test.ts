@@ -47,6 +47,15 @@ describe('HUD contrast (WCAG AA 4.5:1 for normal text)', () => {
   it.each(['btn', 'btn-hover', 'danger', 'danger-hover'])('button text on --%s', (name) => {
     expect(ratio(cssVar('ink'), cssVar(name))).toBeGreaterThanOrEqual(4.5);
   });
+  it('primary buttons: dark ink on amber', () => {
+    expect(ratio(cssVar('primary-ink'), cssVar('gold'))).toBeGreaterThanOrEqual(4.5);
+  });
+  it('keycaps: amber on black', () => {
+    expect(ratio(cssVar('gold'), [0, 0, 0])).toBeGreaterThanOrEqual(4.5);
+  });
+  it('panels carry no glow: no box-shadow or text-shadow in the HUD stylesheet', () => {
+    expect(css).not.toMatch(/box-shadow|text-shadow/);
+  });
   it('dialog and toast text on the opaque panel', () => {
     expect(ratio(cssVar('ink'), cssVar('panel'))).toBeGreaterThanOrEqual(4.5);
     expect(ratio(cssVar('muted'), cssVar('panel'))).toBeGreaterThanOrEqual(4.5);

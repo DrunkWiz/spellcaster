@@ -112,6 +112,13 @@ lower it until real pinches engage and fists still don't.
 
 ## Mouse and keyboard
 
+With no camera (or after you choose **Use the mouse**), Spellcaster stays in
+mouse mode for that console tab, including after **Continue** or a reload. It
+won't ask for the camera again until you press **Try camera**. The header
+shows how many tabs are left to clear (pinned tabs, tabs playing sound and the
+console aren't counted). When none are left, the field says so and offers
+Undo.
+
 | Input | What it does |
 |---|---|
 | Click a ghost | Select it |

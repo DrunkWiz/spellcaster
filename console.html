@@ -26,9 +26,13 @@
         <span id="gesture" class="readout-value">Starting…</span>
         <span id="status" class="status"></span>
       </div>
+      <p class="tabs-left" title="Tabs in this window that Spellcaster may close. Pinned tabs, tabs playing sound and this console are not counted.">
+        <span id="tabs-left" class="tabs-left-value">–</span>
+        <span id="tabs-left-label" class="tabs-left-label">tabs to clear</span>
+      </p>
       <dl class="score" aria-label="Score">
-        <div><dt>Souls banished</dt><dd id="score-banished">0</dd></div>
-        <div><dt>Souls jarred</dt><dd id="score-jarred">0</dd></div>
+        <div><dt>Banished</dt><dd id="score-banished">0</dd></div>
+        <div><dt>Jarred</dt><dd id="score-jarred">0</dd></div>
         <div><dt>Ectoplasm</dt><dd id="score-ecto">0</dd></div>
       </dl>
       <details id="spellbook" class="spellbook">
@@ -44,7 +48,7 @@
           <tr><th scope="row">Open palm, 1 s</th><td>Pause / resume</td></tr>
         </tbody>
       </table>
-      <p class="hint">Mouse: click a ghost, drag it to the jar, or use the buttons. Keys: arrows select, Delete banishes, J jars, Ctrl+Z undoes.</p>
+      <p class="hint">Mouse: click a ghost, drag it to the jar, or use the buttons. Keys: <kbd>←</kbd><kbd>→</kbd> select, <kbd>Del</kbd> banishes, <kbd>J</kbd> jars, <kbd>Ctrl Z</kbd> undoes.</p>
       <p class="hint">Point with your index finger up, in the camera's plane, not aimed at the lens.</p>
       <div class="buttons"><button id="btn-tuning" type="button" aria-pressed="false">Tuning panel</button></div>
       </div>
@@ -52,44 +56,67 @@
     </header>
 
     <footer class="hud hud-bottom">
-      <p class="privacy"><span aria-hidden="true">🔒</span> Video never leaves this device.</p>
-      <p id="selection" class="selection">No ghost selected</p>
-      <div class="buttons">
-        <button id="btn-banish" type="button" class="danger" disabled>Banish</button>
-        <button id="btn-jar" type="button" disabled>Jar</button>
-        <button id="btn-undo" type="button" disabled>Undo</button>
-        <button id="btn-pause" type="button" aria-pressed="false">Pause</button>
-        <button id="btn-sound" type="button" aria-pressed="true">Sound on</button>
-        <button id="btn-end" type="button">End</button>
+      <div class="footer-text">
+        <p id="selection" class="selection">No ghost selected</p>
+        <p class="helper">
+          Click a ghost, then <strong>Banish</strong> closes it, <strong>Jar</strong> bookmarks it then closes it, <strong>Undo</strong> brings it back.
+          Pinned tabs and tabs playing sound are never shown or closed.
+        </p>
+        <p class="privacy">Video never leaves this device.</p>
+      </div>
+      <div class="buttons" role="group" aria-label="Actions">
+        <button id="btn-banish" type="button" class="danger" disabled aria-keyshortcuts="Delete" title="Banish: close the selected tab (Delete)"><span>Banish</span><kbd>Del</kbd></button>
+        <button id="btn-jar" type="button" disabled aria-keyshortcuts="J" title="Jar: bookmark the selected tab into &quot;Spellcaster Jar&quot;, then close it (J)"><span>Jar</span><kbd>J</kbd></button>
+        <button id="btn-undo" type="button" disabled aria-keyshortcuts="Control+Z Meta+Z" title="Undo: reopen the last banished or jarred tab (Ctrl+Z)"><span>Undo</span><kbd>Ctrl Z</kbd></button>
+        <span class="sep" aria-hidden="true"></span>
+        <button id="btn-camera" type="button" class="quiet" hidden title="Turn the camera on for gestures">Try camera</button>
+        <button id="btn-pause" type="button" class="quiet" aria-pressed="false" title="Pause or resume gesture tracking">Pause</button>
+        <button id="btn-sound" type="button" class="quiet" aria-pressed="true" title="Turn sound cues on or off">Sound on</button>
+        <button id="btn-end" type="button" class="quiet" title="Stop the camera and show the summary">End</button>
       </div>
     </footer>
 
-    <section id="camera-help" class="hud panel" hidden aria-labelledby="camera-help-title">
-      <h2 id="camera-help-title">The mirror is dark</h2>
-      <p id="camera-help-reason"></p>
-      <ol id="camera-help-steps">
-        <li>Click the camera icon (or the site-settings icon) in the address bar.</li>
-        <li>Set <strong>Camera</strong> to <strong>Allow</strong> for Spellcaster.</li>
-        <li>Press <strong>Try again</strong>.</li>
-      </ol>
-      <p>You can also open <code>chrome://settings/content/camera</code> and move Spellcaster to <em>Allowed</em>. The camera feed is processed on this device only.</p>
-      <p>Until then, every spell still works with the mouse and keyboard.</p>
+    <section id="empty-state" class="empty-state" hidden aria-live="polite" aria-labelledby="empty-title">
+      <h2 id="empty-title">All clear</h2>
+      <p>No tabs left to clear in this window. Pinned tabs and tabs playing sound stay where they are.</p>
+      <p id="empty-undo-hint" class="hint" hidden>Changed your mind? <strong>Undo</strong> <kbd>Ctrl Z</kbd> brings back the last one.</p>
       <div class="buttons">
-        <button id="btn-retry" type="button">Try again</button>
-        <button id="btn-dismiss" type="button">Use the mouse</button>
+        <button id="btn-empty-undo" type="button" hidden>Undo last</button>
+        <button id="btn-empty-end" type="button" class="primary">See summary</button>
+      </div>
+    </section>
+
+    <section id="camera-help" class="hud panel" hidden aria-labelledby="camera-help-title">
+      <div class="panel-text">
+        <h2 id="camera-help-title">No camera, no problem</h2>
+        <p id="camera-help-reason"></p>
+        <p>Every spell works with the mouse and keyboard.</p>
+        <div id="camera-help-denied" hidden>
+          <ol id="camera-help-steps">
+            <li>Click the camera or site-settings icon in the address bar.</li>
+            <li>Set <strong>Camera</strong> to <strong>Allow</strong> for Spellcaster.</li>
+            <li>Press <strong>Try camera</strong>.</li>
+          </ol>
+          <p class="hint">Or open <code>chrome://settings/content/camera</code> and move Spellcaster to <em>Allowed</em>. Video is processed on this device only.</p>
+        </div>
+      </div>
+      <div class="buttons">
+        <button id="btn-dismiss" type="button" class="primary">Use the mouse</button>
+        <button id="btn-retry" type="button">Try camera</button>
       </div>
     </section>
 
     <dialog id="summary" aria-labelledby="summary-title">
       <h2 id="summary-title">The hunt is over</h2>
+      <p class="sum-total"><span id="sum-cleared" class="sum-total-value">0</span> <span id="sum-cleared-label">tabs cleared</span></p>
       <dl>
-        <div><dt>Tabs cleared</dt><dd id="sum-cleared">0</dd></div>
         <div><dt>Oldest tab cleared</dt><dd id="sum-oldest">None</dd></div>
         <div><dt>Ectoplasm collected</dt><dd id="sum-ecto">0</dd></div>
       </dl>
-      <p class="hint">The camera is off.</p>
+      <p id="sum-camera" class="hint">The camera is off.</p>
       <form method="dialog" class="buttons">
-        <button id="btn-again" value="again" type="submit">Hunt again</button>
+        <button id="btn-again" value="continue" type="submit" class="primary">Continue</button>
+        <button id="btn-sum-close" value="close" type="submit">Close</button>
       </form>
     </dialog>
 

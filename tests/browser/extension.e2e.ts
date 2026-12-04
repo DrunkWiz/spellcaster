@@ -3,8 +3,8 @@
 // tabs. See harness.ts for the isolation rules and the no-real-hand limit.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { jarRect, layoutGhosts, playArea } from '../../src/core/layout';
-import { countTabs, ghostTabs, launch, type Harness } from './harness';
+import { jarRect, layoutGhosts } from '../../src/core/layout';
+import { countTabs, ghostTabs, launch, type Harness, fieldArea } from './harness';
 import type { Page } from 'playwright';
 
 let h: Harness;
@@ -113,7 +113,7 @@ describe('Spellcaster extension (fake camera, disposable profile)', () => {
     await page.waitForTimeout(600);
     const vp = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
     const ids = await ghostTabs(h);
-    const s0 = layoutGhosts(ids.map((i) => i.id), playArea(vp), 0, { reducedMotion: true })[0]!;
+    const s0 = layoutGhosts(ids.map((i) => i.id), await fieldArea(page), 0, { reducedMotion: true })[0]!;
     const jr = jarRect(vp);
     const from = { x: s0.box.x + s0.box.w / 2, y: s0.box.y + s0.box.w / 2 };
     await page.mouse.move(from.x, from.y);
@@ -126,7 +126,7 @@ describe('Spellcaster extension (fake camera, disposable profile)', () => {
 
     const rest = ids.slice(1);
     await page.waitForTimeout(400);
-    const s1 = layoutGhosts(rest.map((i) => i.id), playArea(vp), 0, { reducedMotion: true })[0]!;
+    const s1 = layoutGhosts(rest.map((i) => i.id), await fieldArea(page), 0, { reducedMotion: true })[0]!;
     await page.mouse.click(s1.box.x + s1.box.w / 2, s1.box.y + s1.box.w / 2);
     expect(await page.textContent('#selection')).toBe(`Selected: ${rest[0]!.title}`);
     await page.click('#btn-banish');

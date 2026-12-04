@@ -27,8 +27,12 @@ export interface HudHandlers {
   onPause(): void;
   onSound(): void;
   onEnd(): void;
+  /** Explicit "Try camera" / "Retry" (help panel or footer). */
   onRetryCamera(): void;
-  onHuntAgain(): void;
+  /** Explicit "Use the mouse": remember it for this console session. */
+  onUseMouse(): void;
+  /** Explicit "Continue" in the summary. Escape or Close never calls this. */
+  onContinue(): void;
 }
 
 export class Hud {
@@ -58,9 +62,18 @@ export class Hud {
     this.btnPause.addEventListener('click', h.onPause);
     this.btnSound.addEventListener('click', h.onSound);
     el('btn-end').addEventListener('click', h.onEnd);
+    el('btn-empty-end').addEventListener('click', h.onEnd);
+    el('btn-empty-undo').addEventListener('click', h.onUndo);
     el('btn-retry').addEventListener('click', h.onRetryCamera);
-    el('btn-dismiss').addEventListener('click', () => this.hideCameraHelp());
-    this.summary.addEventListener('close', h.onHuntAgain);
+    el('btn-camera').addEventListener('click', h.onRetryCamera);
+    el('btn-dismiss').addEventListener('click', () => {
+      this.hideCameraHelp();
+      h.onUseMouse();
+    });
+    // Only an explicit Continue resumes. Escape ("cancel") and Close just dismiss.
+    this.summary.addEventListener('close', () => {
+      if (this.summary.returnValue === 'continue') h.onContinue();
+    });
   }
 
   /** Sets text only when it changed, so screen readers aren't spammed every frame. */
@@ -83,6 +96,32 @@ export class Hud {
     this.set(this.jarred, String(s.jarred));
     this.set(this.ecto, String(s.ectoplasm));
     this.btnUndo.disabled = s.history.length === 0;
+    el('btn-empty-undo').hidden = s.history.length === 0;
+    el('empty-undo-hint').hidden = s.history.length === 0;
+  }
+
+  /** Eligible ghosts (closable tabs) right now, or null while unknown. */
+  setTabsLeft(n: number | null): void {
+    this.set(el('tabs-left'), n === null ? '–' : String(n));
+    this.set(el('tabs-left-label'), n === 1 ? 'tab to clear' : 'tabs to clear');
+  }
+
+  setEmpty(empty: boolean): void {
+    const e = el('empty-state');
+    if (e.hidden === !empty) return;
+    e.hidden = !empty;
+  }
+
+  /** Shows the footer "Try camera" button while the camera is off. */
+  setCameraOffer(show: boolean): void {
+    el('btn-camera').hidden = !show;
+  }
+
+  /** After End: the footer End button reopens the summary. */
+  setEnded(ended: boolean): void {
+    const b = el<HTMLButtonElement>('btn-end');
+    this.set(b, ended ? 'Summary' : 'End');
+    b.title = ended ? 'Show the summary again' : 'Stop the camera and show the summary';
   }
 
   setSelection(title: string | null): void {
@@ -104,13 +143,22 @@ export class Hud {
   showCameraHelp(kind: CameraErrorKind | 'tracker', detail?: string): void {
     const reasons: Record<CameraErrorKind | 'tracker', string> = {
       denied: 'Chrome blocked the camera for Spellcaster.',
-      missing: 'No camera was found. Plug one in, then try again.',
+      missing: 'No camera was found. Plug one in and press Try camera, or carry on without one.',
       busy: 'Another app is using the camera. Close it, then try again.',
       other: `The camera could not start${detail ? ` (${detail})` : ''}.`,
       tracker: `The hand tracker could not load${detail ? ` (${detail})` : ''}.`,
     };
+    const titles: Record<CameraErrorKind | 'tracker', string> = {
+      denied: 'Camera blocked',
+      missing: 'No camera found',
+      busy: 'Camera busy',
+      other: 'Camera unavailable',
+      tracker: 'Hand tracker unavailable',
+    };
+    el('camera-help-title').textContent = titles[kind];
     this.cameraReason.textContent = reasons[kind];
-    el('camera-help-steps').hidden = kind !== 'denied';
+    // Permission steps only make sense when permission was actually refused.
+    el('camera-help-denied').hidden = kind !== 'denied';
     this.cameraHelp.hidden = false;
   }
 
@@ -118,10 +166,16 @@ export class Hud {
     this.cameraHelp.hidden = true;
   }
 
+  get cameraHelpVisible(): boolean {
+    return !this.cameraHelp.hidden;
+  }
+
   showSummary(s: Summary): void {
     el('sum-cleared').textContent = String(s.tabsCleared);
+    el('sum-cleared-label').textContent = s.tabsCleared === 1 ? 'tab cleared' : 'tabs cleared';
     el('sum-oldest').textContent = s.oldest ? `${s.oldest.title} (${describeAge(s.oldest.ageMs)})` : 'None';
     el('sum-ecto').textContent = String(s.ectoplasm);
+    this.summary.returnValue = '';
     if (!this.summary.open) this.summary.showModal();
   }
 
