@@ -351,6 +351,10 @@ tracker's MediaPipe thresholds are updated with `setOptions`.
   `releaseSinceMs` and an unfired `poseHold`, but keeps a fired one (so the
   same pose after a blip doesn't undo or toggle again), the held ghost and
   `lastSeenMs`.
+- **Actionable tabs.** `visibleTabs()` (the snapshot minus `pending` minus
+  `closedIds`) feeds the layout, the count, keyboard cycling and hit-testing.
+  `closedIds` keeps successfully closed ids until a snapshot no longer lists
+  them, since a `listTabs` reply taken before the close can land after it.
 - **Defaults.** `flickSpeed` stays 1.2 (from the brief). The new
   `flickMinTravel` is 0.3: a property test found ±0.09-palm per-frame jitter
   reaching 0.2 travel, and 0.3 still leaves a 3 palm-sizes/s throw passing.

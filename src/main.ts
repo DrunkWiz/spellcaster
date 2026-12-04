@@ -98,6 +98,12 @@ let undoBusy = false;
 let slots: GhostSlot[] = [];
 let jar: Rect = { x: 0, y: 0, w: 0, h: 0 };
 const pending = new Set<string>();
+/**
+ * Tabs this console closed successfully. A listTabs snapshot taken before the
+ * close can arrive after it; these ids stay hidden until a snapshot no longer
+ * lists them. (Undo reopens a tab under a new id, so this never hides it.)
+ */
+const closedIds = new Set<string>();
 const favicons = new Map<string, HTMLImageElement>();
 const sound = new Sound();
 
@@ -147,6 +153,7 @@ function hitTest(p: Point): string | null {
   for (let i = boxes.length - 1; i >= 0; i--) {
     const s = boxes[i] as { id: string; box: Rect };
     const b = s.box;
+    if (!isActionable(s.id)) continue; // last frame may still show a just-closed ghost
     if (pointInRect(p, { x: b.x - pad, y: b.y - pad, w: b.w + 2 * pad, h: b.h + 2 * pad })) return s.id;
   }
   return null;
@@ -191,7 +198,7 @@ const hud = new Hud({
 const pointer = new PointerControl(canvas, {
   hitTest,
   inJar,
-  ids: () => slots.map((s) => s.id),
+  ids: () => actionableIds(),
   canDrag: (id) => ix.heldId !== id && !pending.has(id),
   onSelect: (id) => hud.setSelection(id ? (tabsById.get(id)?.title ?? null) : null),
   onBanish: () => {
@@ -221,7 +228,9 @@ async function refreshTabs(): Promise<void> {
       hud.toast(res.error);
       return;
     }
-    tabs = [...res.tabs].sort((a, b) => a.index - b.index);
+    const listed = new Set(res.tabs.map((t) => String(t.id)));
+    for (const id of closedIds) if (!listed.has(id)) closedIds.delete(id); // snapshot caught up
+    tabs = res.tabs.filter((t) => !closedIds.has(String(t.id))).sort((a, b) => a.index - b.index);
     tabsLoaded = true;
     tabsById = new Map(tabs.map((t) => [String(t.id), t]));
     const ids = new Set(tabsById.keys());
@@ -244,8 +253,19 @@ chrome.runtime.onMessage.addListener((msg: unknown) => {
 });
 setInterval(() => void refreshTabs(), 5000);
 
+/**
+ * Tabs the user can act on right now: the latest snapshot minus tabs with an
+ * action in flight and tabs this console already closed. This is the single
+ * source of truth for keyboard cycling, hit-testing, layout and the count.
+ */
 function visibleTabs(): GhostTab[] {
-  return tabs.filter((t) => !pending.has(String(t.id)));
+  return tabs.filter((t) => !pending.has(String(t.id)) && !closedIds.has(String(t.id)));
+}
+function actionableIds(): string[] {
+  return visibleTabs().map((t) => String(t.id));
+}
+function isActionable(id: string): boolean {
+  return tabsById.has(id) && !pending.has(id) && !closedIds.has(id);
 }
 
 // ---------- Actions ----------
@@ -291,6 +311,7 @@ async function perform(kind: ActionKind, id: string, dir: Point = { x: 0, y: -1 
     ...(res.sessionId ? { sessionId: res.sessionId } : {}),
     ...(res.bookmarkId ? { bookmarkId: res.bookmarkId } : {}),
   });
+  closedIds.add(id);
   tabs = tabs.filter((t) => t.id !== tab.id);
   tabsById.delete(id);
   hud.setScore(score);

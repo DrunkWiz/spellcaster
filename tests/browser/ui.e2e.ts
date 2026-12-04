@@ -181,6 +181,134 @@ describe('tab count, empty state and honest helper copy', () => {
   });
 });
 
+/**
+ * Test-only hooks, installed before the console loads:
+ * - __freeze(): stop delivering animation frames (layout/render), __thaw() resumes.
+ * - __holdLists(): queue every listTabs response; __releaseList() applies the oldest.
+ */
+async function installRaceHooks(h: Harness): Promise<void> {
+  await h.ctx.addInitScript(() => {
+    if (!location.href.includes('console.html')) return;
+    type W = Record<string, unknown>;
+    const w = window as unknown as W;
+    let frozen = false;
+    let queued: FrameRequestCallback[] = [];
+    const realRaf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb: FrameRequestCallback) => {
+      if (frozen) {
+        queued.push(cb);
+        return 0;
+      }
+      return realRaf(cb);
+    };
+    w.__freeze = () => {
+      frozen = true;
+    };
+    // Frames waiting to run. Once ≥ 1, the frame scheduled before __freeze has run.
+    w.__queued = () => queued.length;
+    w.__thaw = () => {
+      frozen = false;
+      const q = queued;
+      queued = [];
+      for (const cb of q) realRaf(cb);
+    };
+    let hold = false;
+    const held: Array<() => Promise<void>> = [];
+    w.__holdLists = () => {
+      hold = true;
+    };
+    w.__heldLists = () => held.length;
+    w.__releaseList = async () => {
+      const next = held.shift();
+      if (next) await next();
+    };
+    w.__releaseAll = async () => {
+      hold = false;
+      while (held.length) await (held.shift() as () => Promise<void>)();
+    };
+    const real = chrome.runtime.sendMessage.bind(chrome.runtime) as (m: unknown) => Promise<unknown>;
+    (chrome.runtime as unknown as { sendMessage: (m: unknown) => Promise<unknown> }).sendMessage = (m: unknown) => {
+      const p = real(m); // the snapshot is taken now…
+      if (!hold || (m as { type?: string })?.type !== 'listTabs') return p;
+      return new Promise((resolve) => {
+        // …but delivered only when the test says so. Resolve, then let the awaiting code run.
+        held.push(async () => {
+          resolve(await p);
+          await new Promise((r) => setTimeout(r, 0));
+        });
+      });
+    };
+  });
+}
+const call = (page: Page, fn: string) => page.evaluate(async (f) => (window as unknown as Record<string, () => unknown>)[f]!(), fn);
+
+describe('consecutive actions never target a just-closed tab', () => {
+  let h: Harness;
+  let page: Page;
+  beforeAll(async () => {
+    h = await launch({ width: 1366, height: 768 }, { camera: 'missing' });
+    await installRaceHooks(h);
+    for (const t of ['Race A', 'Race B', 'Race C', 'Race D']) await h.addTab(t);
+    page = await h.openConsole('', { reducedMotion: true });
+    await page.click('#btn-dismiss');
+    await page.waitForFunction(() => document.getElementById('tabs-left')?.textContent === '4', null, { timeout: 10_000 });
+  }, 120_000);
+  afterAll(async () => h?.close());
+
+  it('with rendering frozen (no new layout), Delete A then ArrowRight + Delete closes B', async () => {
+    await page.focus('#scene');
+    await page.keyboard.press('ArrowRight');
+    expect(await page.textContent('#selection')).toBe('Selected: Race A');
+    await call(page, '__freeze');
+    await expect.poll(() => call(page, '__queued')).toBeGreaterThanOrEqual(1); // in-flight frame drained
+    await page.keyboard.press('Delete');
+    await expect.poll(() => countTabs(h, 'Race A')).toBe(0);
+    await expect.poll(() => page.textContent('#score-banished')).toBe('1'); // perform() finished
+    // No animation frame has run since: the rendered slots still contain A.
+    await page.keyboard.press('ArrowRight');
+    expect(await page.textContent('#selection')).toBe('Selected: Race B');
+    await page.keyboard.press('Delete');
+    await expect.poll(() => countTabs(h, 'Race B')).toBe(0);
+    await expect.poll(() => page.textContent('#score-banished')).toBe('2');
+    await call(page, '__thaw');
+    await expect.poll(() => page.textContent('#tabs-left')).toBe('2');
+  });
+
+  it('a stale listTabs snapshot (taken before the close) cannot bring the closed tab back', async () => {
+    await call(page, '__holdLists');
+    // Start a refresh now: its snapshot still lists C.
+    await h.sw.evaluate(() => chrome.runtime.sendMessage({ type: 'tabsChanged' }).catch(() => undefined));
+    await expect.poll(() => call(page, '__heldLists')).toBe(1);
+    await page.focus('#scene');
+    await page.keyboard.press('ArrowRight');
+    expect(await page.textContent('#selection')).toBe('Selected: Race C');
+    await page.keyboard.press('Delete');
+    await expect.poll(() => countTabs(h, 'Race C')).toBe(0);
+    await expect.poll(() => page.textContent('#score-banished')).toBe('3');
+    await call(page, '__releaseList'); // the stale snapshot (with C) is applied now
+    expect(await page.textContent('#tabs-left')).toBe('1'); // C stays gone
+    await page.keyboard.press('ArrowRight');
+    expect(await page.textContent('#selection')).toBe('Selected: Race D');
+    await page.keyboard.press('Delete');
+    await expect.poll(() => countTabs(h, 'Race D')).toBe(0);
+    await call(page, '__releaseAll');
+    await expect.poll(() => page.isVisible('#empty-state')).toBe(true);
+    expect(await page.textContent('#tabs-left')).toBe('0');
+  });
+
+  it('undo still brings a closed tab back as a ghost (new id, not hidden)', async () => {
+    await page.click('#btn-empty-undo');
+    await expect.poll(() => countTabs(h, 'Race D'), { timeout: 5000 }).toBe(1);
+    await expect.poll(() => page.textContent('#tabs-left')).toBe('1');
+    expect(await page.textContent('#score-banished')).toBe('3');
+  });
+
+  it('no external requests or page errors', () => {
+    expect(h.externalRequests).toEqual([]);
+    expect(h.pageErrors).toEqual([]);
+  });
+});
+
 for (const [w, hgt] of [
   [1366, 768],
   [1280, 720],
