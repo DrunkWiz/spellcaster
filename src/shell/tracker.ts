@@ -8,6 +8,12 @@ import { CONFIDENCE_FLOOR } from '../core/config';
 export interface RawHand {
   /** 21 landmarks normalised to the (unmirrored) video frame. */
   readonly landmarks: readonly { x: number; y: number; z: number }[];
+  /**
+   * The hand's *handedness* score: the probability of its Left/Right label.
+   * It is not a detection or presence confidence. HandLandmarkerResult does
+   * not expose those per frame. Spellcaster uses it as a per-frame quality
+   * proxy for the 0.7 gate, on top of MediaPipe's own thresholds below.
+   */
   readonly confidence: number;
 }
 
@@ -15,11 +21,22 @@ export interface Tracker {
   readonly delegate: 'GPU' | 'CPU';
   /** Runs detection if the video has a new frame. Returns undefined when there was no new frame. */
   detect(video: HTMLVideoElement, nowMs: number): RawHand | null | undefined;
-  /** Updates MediaPipe's own detection/tracking thresholds (live tuning). */
+  /** Updates MediaPipe's detector thresholds (see confidenceOptions) to the same value (live tuning). */
   setMinConfidence(v: number): void;
   close(): void;
 }
 
+/**
+ * MediaPipe's own thresholds, all set to the gate value (≥ 0.7). Per the
+ * MediaPipe Hand Landmarker docs:
+ * - minHandDetectionConfidence: minimum palm-detection score.
+ * - minHandPresenceConfidence: minimum hand-presence score from the landmark
+ *   model. Below it, VIDEO mode re-runs palm detection.
+ * - minTrackingConfidence: minimum bounding-box IoU between consecutive frames
+ *   for tracking to count as successful. This is an overlap threshold, not a
+ *   probability.
+ * Hands failing these are not returned at all. Their scores are not exposed.
+ */
 const confidenceOptions = (v: number) => {
   const c = Math.max(CONFIDENCE_FLOOR, v);
   return { minHandDetectionConfidence: c, minHandPresenceConfidence: c, minTrackingConfidence: c };
@@ -58,7 +75,7 @@ export async function createTracker(minConfidence: number): Promise<Tracker> {
       const result = landmarker.detectForVideo(video, ts);
       const lm = result.landmarks[0];
       if (!lm || lm.length === 0) return null;
-      // Handedness score is the per-hand confidence MediaPipe exposes.
+      // Handedness (Left/Right) classification score, used as a frame-quality proxy. See RawHand.
       const confidence = result.handedness[0]?.[0]?.score ?? 0;
       return { landmarks: lm, confidence };
     },

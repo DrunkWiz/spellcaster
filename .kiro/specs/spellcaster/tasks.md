@@ -56,3 +56,12 @@ phase 3) before any visual polish. Commit and push to `main` after each phase.
 - [x] 6.2 `core/config.ts`: `DEFAULT_THRESHOLDS`, `sanitizeThresholds`, `thresholdsSnippet`. Gestures and interaction take the config as a parameter. Property tests: any stored input gives a valid config, sanitizing is idempotent, the snippet round-trips, classifier invariance holds for any config, and nothing acts below 0.7 for any config. _Req 13.1, 13.3_
 - [x] 6.3 `shell/debug.ts` tuning panel (`?debug=1` or the Spellbook toggle): live readout, sliders, localStorage, Copy thresholds, Reset. The tracker's MediaPipe confidence follows the slider. _Req 13.2 to 13.4_
 - [x] 6.4 README tuning section and pointing tip. Steering updated. Commit "Phase 6".
+
+## Phase 7: Reproducible, demo-ready handoff
+
+- [x] 7.1 Browser harness in the repo: `npm run test:browser` (`tests/browser/*.e2e.ts`, `vitest.browser.config.ts`). Playwright's own Chromium, a temporary profile and HOME deleted after each run, a fake camera, and disposable `data:` tabs only. Bounded timeouts. Documents that it cannot validate real hands. _Req 14.1_
+- [x] 7.2 Tuning panel overlap: `playArea` takes insets, ghosts are laid out to the right of the open panel, and the panel's height is capped above the bottom HUD. Property test, plus browser checks at 1366×768, 1280×720 and 1024×600 (clickable ghosts, uncovered buttons, reduced motion). _Req 14.2_
+- [x] 7.3 Hooks checked against kiro.dev/docs/hooks and /hooks/types. The format is correct, so the hook files are unchanged. Added `npm run check:hooks` and documented that file triggers don't run in Kiro Web. _Req 14.3_
+- [x] 7.4 `docs/demo-script.md` and `docs/submission-draft.md`. _Req 14.4_
+- [x] 7.5 Fixes from independent verification: `check-dist` vendor exemption on Windows paths (`scripts/dist-rules.mjs` plus tests); failed-restore entries kept in the summary (`Score.settled`) with regression and property tests; confidence wording corrected to "handedness score" with MediaPipe's real detector thresholds. _Req 14.5 to 14.7_
+- [x] 7.6 All checks plus `npm run test:browser`. Commit "Phase 7".

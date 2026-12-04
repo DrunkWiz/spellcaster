@@ -73,7 +73,7 @@ const SLIDERS: ReadonlyArray<{ key: ThresholdKey; label: string }> = [
   { key: 'pinchMinIndexReach', label: 'New pinch needs index reach of at least' },
   { key: 'palmMinPinchRatio', label: 'Open palm needs thumb gap above' },
   { key: 'flickSpeed', label: 'Flick faster than (palms/s)' },
-  { key: 'minConfidence', label: 'Ignore confidence below (floor 0.7)' },
+  { key: 'minConfidence', label: 'Ignore handedness score below; also MediaPipe detector thresholds (floor 0.7)' },
 ];
 
 const FINGER_NAMES = ['Index', 'Middle', 'Ring', 'Pinky'] as const;
@@ -133,9 +133,16 @@ export class TuningPanel {
     row('pinchRatio', 'Pinch ratio');
     row('indexReach', 'Index reach');
     FINGER_NAMES.forEach((n, i) => row(`finger${i}`, `${n} tip/pip`));
-    row('confidence', 'Confidence');
+    row('confidence', 'Handedness score');
     row('speed', 'Hand speed');
     this.root.append(live);
+    this.root.append(
+      make(
+        'p',
+        'tuning-note',
+        'Handedness score is MediaPipe’s Left/Right label probability, used as a frame-quality proxy. Detection and presence scores are not exposed; MediaPipe drops hands below its own thresholds before they reach Spellcaster.',
+      ),
+    );
 
     const sliders = make('fieldset', 'tuning-sliders');
     sliders.append(make('legend', undefined, 'Thresholds'));
@@ -192,6 +199,19 @@ export class TuningPanel {
 
   get open(): boolean {
     return !this.root.hidden;
+  }
+
+  /**
+   * Keeps the panel clear of the bottom HUD, then returns the x the ghost
+   * field must stay right of (0 when closed). Ghosts are laid out beside the
+   * panel, never under it, so the panel can't hide or swallow clicks on them.
+   */
+  fit(bottomLimitPx: number): number {
+    if (!this.open) return 0;
+    const top = this.root.getBoundingClientRect().top;
+    const maxH = `${Math.max(120, Math.floor(bottomLimitPx - top - 8))}px`;
+    if (this.root.style.maxHeight !== maxH) this.root.style.maxHeight = maxH;
+    return this.root.getBoundingClientRect().right + 8;
   }
 
   setOpen(open: boolean): void {

@@ -6,6 +6,7 @@
 //   loader is skipped: its only URLs are in comments and error strings)
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
+import { isScannedAppFile, remoteUrls, toPosix } from './dist-rules.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -31,14 +32,20 @@ function walk(dir) {
     return statSync(p).isDirectory() ? walk(p) : [p];
   });
 }
+let scanned = 0;
 for (const file of walk(dist)) {
-  const rel = relative(dist, file);
-  if (rel.startsWith('mediapipe/') || !/\.(js|html|css)$/.test(rel)) continue;
-  const urls = readFileSync(file, 'utf8').match(/https?:\/\/[^\s"'`)]+/g) ?? [];
-  // The W3C SVG/XHTML namespace strings are identifiers, not requests.
-  const remote = urls.filter((u) => !/^http:\/\/www\.w3\.org\//.test(u));
-  if (remote.length) problems.push(`${rel} contains remote URLs: ${[...new Set(remote)].join(', ')}`);
+  // Normalise separators so the vendor exemption works on Windows too.
+  const rel = toPosix(relative(dist, file));
+  if (!isScannedAppFile(rel)) continue;
+  scanned++;
+  const remote = remoteUrls(readFileSync(file, 'utf8'));
+  if (remote.length) problems.push(`${rel} contains remote URLs: ${remote.join(', ')}`);
 }
+// Guard against the scan silently matching nothing (e.g. a path bug).
+for (const must of ['background.js', 'console.html']) {
+  if (!isScannedAppFile(must)) problems.push(`${must} is not scanned`);
+}
+if (scanned < 3) problems.push(`only ${scanned} application files were scanned`);
 
 if (problems.length) {
   console.error(`check-dist: FAILED\n - ${problems.join('\n - ')}`);

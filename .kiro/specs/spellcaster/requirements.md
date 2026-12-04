@@ -23,7 +23,10 @@ Built for the Kiroween 2026 hackathon, Costume Contest category.
   folder, then close it. **Undo**: reopen the most recently banished or jarred
   tab with `chrome.sessions.restore`.
 - **Confident frame**: a tracker frame with exactly one hand whose confidence is
-  at least 0.7.
+  at least 0.7. The tracker returns only hands that pass MediaPipe's
+  detection, presence and tracking thresholds (all 0.7). The per-hand value
+  checked here is MediaPipe's handedness score, used as a proxy because no
+  per-frame detection score is exposed.
 
 ## Requirement 1: Open the console
 
@@ -208,6 +211,30 @@ my own hand, because the defaults were only checked against synthetic hands.
    the clipboard is unavailable, the snippet SHALL be shown, selected.
 5. The summary's oldest-tab line SHALL read naturally for every age, for
    example "(last used just now)" or "(3 d old)".
+
+## Requirement 14: Reproducible handoff
+
+1. `npm run test:browser` SHALL build the extension and drive it in
+   Playwright's Chromium, using a temporary profile deleted after the run, a
+   fake camera, and only tabs it creates itself. It SHALL never open the
+   user's browser, tabs or webcam, and the documentation SHALL state that it
+   cannot validate real-hand recognition.
+2. WHILE the tuning panel is open, no ghost SHALL be laid out under it, every
+   ghost SHALL stay clickable, the panel SHALL NOT cover the bottom HUD
+   controls, and reduced motion SHALL still stop drift. This SHALL hold at
+   viewports down to 1024×600.
+3. The hook files SHALL follow the documented Kiro v1 hook format, and the
+   documentation SHALL state which triggers run on which Kiro surface.
+4. `docs/demo-script.md` (a recording plan under 3 minutes) and
+   `docs/submission-draft.md` SHALL describe only features that exist, and
+   SHALL state that real-webcam validation is still outstanding.
+5. The build's remote-URL check SHALL exempt MediaPipe vendor files on both
+   Windows and POSIX paths, and SHALL keep scanning application code.
+6. When a restore fails, the action SHALL keep counting in the score and the
+   summary, and the next undo SHALL target the action before it.
+7. Wording SHALL call the per-frame value the *handedness* score, and SHALL
+   describe MediaPipe's detection, presence and tracking thresholds
+   accurately.
 
 ## Known deviation
 

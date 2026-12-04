@@ -53,6 +53,43 @@ describe('layout', () => {
     );
   });
 
+  it('property: with a left inset (tuning panel), ghosts stay clear of it, of the jar, and inside the viewport', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 60 }),
+        fc.integer({ min: 640, max: 3840 }),
+        fc.integer({ min: 480, max: 2160 }),
+        fc.double({ min: 0, max: 1e12, noNaN: true }),
+        fc.boolean(),
+        fc.integer({ min: 0, max: 400 }),
+        (n, w, h, now, reducedMotion, panelRight) => {
+          const vp = { w, h };
+          const area = playArea(vp, { left: panelRight + 8 });
+          const slots = layoutGhosts(Array.from({ length: n }, (_, i) => `t${i}`), area, now, { reducedMotion });
+          const panel = { x: 0, y: 0, w: panelRight, h };
+          const jar = jarRect(vp);
+          for (const s of slots) {
+            expect(rectOverlapArea(s.box, panel)).toBe(0);
+            expect(rectOverlapArea(s.box, jar)).toBe(0);
+            expect(s.box.x).toBeGreaterThanOrEqual(-EPS);
+            expect(s.box.x + s.box.w).toBeLessThanOrEqual(w + EPS);
+          }
+        },
+      ),
+      { numRuns: 300 },
+    );
+  });
+
+  it('insets are ignored when missing, negative or non-finite', () => {
+    const vp = { w: 1280, h: 720 };
+    for (const left of [undefined, -50, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const a = playArea(vp, { left });
+      expect(a.x).toBeGreaterThanOrEqual(0);
+      expect(a.x + a.w).toBeLessThanOrEqual(vp.w);
+    }
+    expect(playArea(vp, {})).toEqual(playArea(vp));
+  });
+
   it('reduced motion means no drift', () => {
     const area = playArea({ w: 1280, h: 720 });
     const a = layoutGhosts(['a', 'b'], area, 0, { reducedMotion: true });

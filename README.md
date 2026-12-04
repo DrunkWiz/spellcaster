@@ -64,7 +64,18 @@ Details:
   knuckle), so they work at any distance from the camera.
 - The pinch engages below 0.25 and only releases above 0.35, so it doesn't
   flicker at the threshold.
-- Frames with hand confidence below 0.7 are ignored.
+- **What "confidence 0.7" means here.** Two layers apply, and neither is a
+  single "is this a real hand" probability:
+  1. MediaPipe's own thresholds (`minHandDetectionConfidence` for palm
+     detection, `minHandPresenceConfidence` for hand presence, and
+     `minTrackingConfidence`) are all set to 0.7. The last one is a
+     bounding-box overlap (IoU) threshold between frames, not a probability.
+     Hands that fail them are never returned, and MediaPipe does not expose
+     their per-frame scores.
+  2. For each returned hand, Spellcaster also ignores the frame when the
+     *handedness* score is below 0.7. That score is MediaPipe's probability
+     for the Left/Right label. It is used as a per-frame quality proxy, not as
+     a detection confidence.
 - If no hand is seen for 1 s, the HUD shows **Tracking lost** and drops any
   held ghost without acting on it.
 - If you release over the jar while moving fast, jar wins over flick, because
@@ -82,12 +93,13 @@ hand and camera before a demo:
    - `pinchRatio`, and whether it is in the engage zone, in the band, or in the release zone
    - `indexReach`, flagged when it blocks a new pinch
    - each finger's tip/pip ratio with its extended, curled or ambiguous state
-   - tracker confidence, flagged when the frame is ignored
+   - the handedness score (see above), flagged when the frame is ignored
    - hand speed in palms/s, measured the same way as a flick
 3. Drag the sliders. Changes apply immediately and are kept in this browser's
    `localStorage`, so no new permissions are needed. A tampered or stale value
    is clamped back into range when it loads.
-   - Confidence can be raised but never lowered below 0.7.
+   - The confidence slider sets both layers at once. It can be raised but never
+     lowered below 0.7.
    - The pinch band can't be inverted.
 4. **Copy thresholds** copies a TypeScript snippet to paste over
    `DEFAULT_THRESHOLDS` in `src/core/config.ts`. **Reset to defaults** clears
@@ -213,14 +225,35 @@ always included. They hold the rules that must survive every change:
 - mirror x once
 - no franchise references
 
-**Hooks.** `.kiro/hooks/` contains three agent hooks that fire when a file is
-saved or created:
+**Hooks.** `.kiro/hooks/` contains three command hooks, each defined for the
+`PostFileSave` and `PostFileCreate` triggers:
 
 | Hook | Fires on | Runs |
 |---|---|---|
 | `core-tests-on-change.json` | `src/core/**`, `tests/core/**` | `npm run test:core` (the Vitest + fast-check suite) |
 | `core-purity-check.json` | `src/core/**` | `npm run check:purity`: compiles `src/core` with no DOM or chrome types, then rejects `chrome.*`, browser globals, `Date.now`, `performance`, timers and `Math.random` (core uses a seeded PRNG) |
 | `trademark-scan.json` | `console.html`, `README.md`, `CREDITS.md`, `src/**`, `public/**`, `assets/**` | `npm run check:trademarks`: scans UI copy, docs and asset names for third-party franchise names |
+
+What has and hasn't been validated about the hooks:
+- **Format.** The hook files were checked against the official format at
+  [kiro.dev/docs/hooks](https://kiro.dev/docs/hooks/) and the trigger list at
+  [kiro.dev/docs/hooks/types](https://kiro.dev/docs/hooks/types/), both read
+  on 2026-12-04. They use `version: "v1"`, PascalCase triggers, a regex
+  `matcher` against the file path, `timeout` in seconds and a `command`
+  action, all as documented. No changes were needed.
+- **`npm run check:hooks`** re-checks the documented fields and trigger names.
+  It also tests each matcher against sample paths that should and should not
+  match, and confirms each command is an existing npm script.
+- **Commands.** Each hook command was run by hand and exits 0 on a clean tree.
+  The purity and trademark checks were also shown to exit 1 on a planted
+  violation. Per the docs, a non-zero exit sends stderr to the agent.
+- **Firing was not observed.** The docs say File Save and File Create triggers
+  run in the Kiro IDE and CLI V3, while Kiro Web sessions run only Prompt
+  Submit, Agent Stop, Session Start, Pre Tool Use and Post Tool Use. This
+  project was built in Kiro Web, so in this repo's development the hooks
+  served as documented, runnable checks. The same commands were run directly,
+  and they were not seen firing automatically. They should fire when the repo
+  is opened in the Kiro IDE or CLI V3, but that has not been verified.
 
 **Property-based tests.** `tests/core/` uses fast-check:
 - **Classifier invariance.** Translating, uniformly scaling or mirroring a hand
@@ -238,7 +271,8 @@ saved or created:
   poses, positions, confidences, gaps, junk frames and Pause-button presses)
   the state machine emits at most one banish or jar per grab, always for the
   grabbed ghost.
-- **Low confidence.** Frames below confidence 0.7 never produce an event.
+- **Low confidence.** Frames whose confidence value (the handedness score in
+  the real tracker) is below 0.7 never produce an event, for any tuned config.
 - **Undo symmetry.** `undoLast(record(s, e))` deep-equals `s` for any reachable
   `s`, and counters are never negative.
 - **Layout.** 1 to 60 ghosts on viewports from 320×240 to 3840×2160 stay inside
@@ -250,10 +284,50 @@ tracking loss mid-hold, and the confidence gate. `tests/ui/contrast.test.ts`
 checks every HUD and label colour against WCAG AA. Tests run in Node and never
 touch the network, the camera or chrome APIs.
 
+`tests/scripts/dist-rules.test.ts` covers the build's remote-URL scan. It
+checks that Windows (`mediapipe\wasm\…`) and POSIX paths are handled the same
+way, and that application code is still scanned.
+
 ```bash
-npm test               # everything (unit, property, contrast)
-npm run check          # type checks + purity + trademarks + tests
+npm test               # unit, property, contrast and script-rule tests (Node only)
+npm run check          # type checks + purity + trademarks + hook format + tests
 ```
+
+### Browser checks (`npm run test:browser`)
+
+These checks drive the built extension in a real Chromium:
+
+```bash
+npm run browser:install   # once: downloads Playwright's own Chromium build
+npm run test:browser      # builds dist/, then runs tests/browser/*.e2e.ts
+```
+
+- **Isolated.** Each run launches Playwright's Chromium, not your Chrome, with
+  a brand-new temporary profile (and temporary HOME) that is deleted
+  afterwards. Your tabs, bookmarks, history and webcam are never seen or
+  touched. Every tab the checks close, jar or restore is a disposable `data:`
+  page the checks created inside that profile.
+- **Fake camera.** Input is Chromium's synthetic test pattern
+  (`--use-fake-device-for-media-stream`).
+- **Covered:**
+  - the camera starts and MediaPipe loads under the CSP
+  - which tabs get ghosts (pinned and console tabs are excluded)
+  - banish, undo, jar and undoing a jar, via both keyboard and mouse
+  - the background refusing protected tabs and malformed requests
+  - the summary
+  - no external requests and no CSP errors
+  - tuning panel: toggling, saving to `localStorage`, sanitising tampered
+    values, Copy thresholds (with its fallback), Reset
+  - with the tuning panel open at 1366×768, 1280×720 and 1024×600: no ghost
+    under the panel or the jar, every ghost clickable, no HUD button covered,
+    and no drift under reduced motion
+- **Not covered:**
+  - **Real-hand recognition and gesture thresholds.** The fake camera never
+    shows a hand, so the tuning panel's live readout is only checked in its
+    "no hand" state.
+  - **Audible tabs.** Headless Chromium mutes audio, so the audible-tab
+    protection usually isn't exercised. The run prints a warning when it isn't.
+- **Bounded.** Tests time out after 60 s, setup after 120 s and polls after 5 s.
 
 ## Known limitations
 

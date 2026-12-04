@@ -178,9 +178,12 @@ cleared, the oldest entry and the ectoplasm total.
 - **`shell/tracker.ts`**: `createTracker()` loads `HandLandmarker` with
   `FilesetResolver.forVisionTasks(chrome.runtime.getURL('mediapipe/wasm'))` and
   `modelAssetPath: chrome.runtime.getURL('mediapipe/hand_landmarker.task')`,
-  in `VIDEO` mode with `numHands: 1` and all confidences at 0.7. It tries the
-  GPU delegate first and falls back to the CPU. Handedness score is used as
-  frame confidence.
+  in `VIDEO` mode with `numHands: 1` and MediaPipe's detection, presence and
+  tracking (IoU) thresholds all at 0.7. It tries the
+  GPU delegate first and falls back to the CPU. The frame confidence passed to
+  the core is the *handedness* score, MediaPipe's Left/Right label
+  probability. It is a quality proxy, because `HandLandmarkerResult` exposes
+  no per-frame detection or presence score.
 - **`shell/messages.ts`**: request and response types, `isConsoleRequest`
   validation (used by the background), and a typed `send()` wrapper around
   `chrome.runtime.sendMessage` for the console.
@@ -298,6 +301,20 @@ It measures speed with the core `flickSpeed` over a 150 ms palm-centre
 trail. Overrides live in `localStorage` under `spellcaster.thresholds.v1` and
 are removed when they equal the defaults. When `minConfidence` changes, the
 tracker's MediaPipe thresholds are updated with `setOptions`.
+
+## Phase 7 notes
+
+- **Tuning panel overlap.** `playArea(viewport, { left })` reserves space
+  for overlays. Each frame, `TuningPanel.fit` caps the panel's height above
+  the bottom HUD and returns its right edge plus 8 px, so ghosts are laid out
+  beside the panel, never under it. Closing the panel returns the space. The
+  panel width is `min(340px, 42vw)`.
+- **Failed restore.** `Score.settled` holds actions whose restore failed.
+  They still count in the counters and the summary, and `undoLast` only pops
+  `history`.
+- **Vendor exemption in check-dist.** Paths are normalised to POSIX in
+  `scripts/dist-rules.mjs` before the `mediapipe/` exemption is applied.
+  Paths containing `..` are never exempt.
 
 ## Error handling
 

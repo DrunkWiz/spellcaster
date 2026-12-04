@@ -19,7 +19,12 @@ export interface GestureThresholds {
   readonly pinchBand: Band;
   /** Release faster than this (palm sizes per second over the flick window) banishes. */
   readonly flickSpeed: number;
-  /** Frames with lower hand confidence are ignored. Never below CONFIDENCE_FLOOR. */
+  /**
+   * Frames whose confidence value is lower are ignored. In the app that value
+   * is MediaPipe's handedness score (a quality proxy). The shell also passes
+   * this value to MediaPipe's detection, presence and tracking thresholds.
+   * Never below CONFIDENCE_FLOOR.
+   */
   readonly minConfidence: number;
 }
 

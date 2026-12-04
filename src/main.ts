@@ -29,6 +29,7 @@ import { createTracker, type Tracker } from './shell/tracker';
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D;
 const video = document.getElementById('cam') as HTMLVideoElement;
+const bottomHud = document.querySelector('.hud-bottom') as HTMLElement;
 
 const windowParam = Number.parseInt(new URLSearchParams(location.search).get('window') ?? '', 10);
 const windowId = Number.isSafeInteger(windowParam) && windowParam >= 0 ? windowParam : null;
@@ -432,7 +433,7 @@ function frame(): void {
   const visible = visibleTabs();
   slots = layoutGhosts(
     visible.map((t) => String(t.id)),
-    playArea(vp),
+    playArea(vp, { left: tuning.fit(bottomHud.getBoundingClientRect().top) }),
     perfNow,
     { reducedMotion },
   );

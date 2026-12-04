@@ -4,8 +4,12 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2022"],
-    "types": ["node"],
+    "lib": [
+      "ES2022"
+    ],
+    "types": [
+      "node"
+    ],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "isolatedModules": true,
@@ -13,5 +17,12 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["tests", "src/core"]
+  "include": [
+    "tests",
+    "src/core",
+    "scripts/*.d.mts"
+  ],
+  "exclude": [
+    "tests/browser"
+  ]
 }

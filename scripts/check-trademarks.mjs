@@ -50,6 +50,7 @@ const targets = [
   ...walk(join(root, 'src')),
   ...walk(join(root, 'public')),
   ...walk(join(root, 'assets')),
+  ...walk(join(root, 'docs')),
 ];
 
 const hits = [];

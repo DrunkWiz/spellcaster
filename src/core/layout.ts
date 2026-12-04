@@ -36,13 +36,28 @@ export function jarRect(vp: Viewport): Rect {
   return { x: vp.w - s - 24, y: vp.h - h - 20, w: s, h };
 }
 
-/** Area above the jar row and below the HUD. Always at least 1 px each way. */
-export function playArea(vp: Viewport): Rect {
+/** Space reserved by an overlay (for example the tuning panel), in px from each edge. */
+export interface Insets {
+  readonly left?: number;
+  readonly right?: number;
+}
+
+const insetPx = (v: number | undefined): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+
+/**
+ * Area above the jar row and below the HUD, minus any reserved insets, so
+ * ghosts never sit under an overlay. Always at least 1 px each way and always
+ * inside the viewport.
+ */
+export function playArea(vp: Viewport, insets: Insets = {}): Rect {
   const jar = jarRect(vp);
   const top = Math.min(HUD_TOP_PX, vp.h * 0.25);
-  const w = Math.max(1, vp.w - 2 * EDGE_PX);
+  const left = Math.max(EDGE_PX, insetPx(insets.left));
+  const right = Math.max(EDGE_PX, insetPx(insets.right));
+  const w = Math.max(1, vp.w - left - right);
+  const x = Math.min(left, Math.max(0, vp.w - w));
   const h = Math.max(1, jar.y - 12 - top);
-  return { x: EDGE_PX, y: top, w, h };
+  return { x, y: top, w, h };
 }
 
 function gridFor(n: number, area: Rect): { cols: number; rows: number } {

@@ -54,6 +54,12 @@ inclusion: always
 - `npm test`, `npm run test:core`, `npm run check:purity`, `npm run check:trademarks`,
   `npm run check` (everything).
 - Never use watch-mode test runners in automation. Use `vitest run`.
+- `npm run test:browser` (needs `npm run browser:install` once) must only ever
+  use Playwright's Chromium with a temporary profile and data: tabs. Never
+  point it at a real Chrome profile. It cannot validate real-hand gestures,
+  so never claim it does.
+- File Save and File Create hooks run in the Kiro IDE and CLI V3, not in Kiro
+  Web (kiro.dev/docs/hooks/types). In Web sessions, run `npm run check` yourself.
 
 ## Property tests that must keep passing
 Classifier invariance (translation, scale, mirror) and `none` for invalid input.

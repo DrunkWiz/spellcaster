@@ -37,6 +37,9 @@ src/
     sound.ts              Runtime-synthesised sound cues
 tests/core/               Vitest + fast-check, one file per core module
 tests/ui/                 Pure UI checks (WCAG contrast of the palette)
+tests/scripts/            Unit tests for build-script rules (dist-rules.mjs)
+tests/browser/            npm run test:browser: Playwright Chromium, temp profile, fake camera, disposable tabs only
+docs/                     demo-script.md, submission-draft.md, console.png
 scripts/                  copy-mediapipe, check-core-purity, check-trademarks, make-icons
 .kiro/specs/spellcaster/  requirements.md, design.md, tasks.md
 .kiro/steering/           product.md, tech.md, structure.md
