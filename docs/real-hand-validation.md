@@ -146,6 +146,37 @@ test reports itself as **skipped**, not passed.
   the thumb slider for missed fists. That was backwards: a fist needs
   gap ≤ `thumbOutGap`, so you *raise* it.
 
+## Phase 10: stable defaults (not validated on live video)
+
+User report on 2026-12-04: running TensorFlow's
+`hand-pose-detection/test_data/asl_hand.25fps.mp4` through Chromium's
+fake-camera input and the production pipeline with the old defaults gave:
+- only a brief Point
+- repeated pinch grabs
+- many Fist and No spell readings
+- palm release speeds of about 0.07–0.32 palm sizes/s, so no close
+
+Lowering the flick threshold to 0.2 by hand produced one close. That was a
+**tuned** result, not a validation of the defaults.
+
+Phase 10 changes **how** gestures are judged over time. It does not lower
+any threshold:
+- Aiming holds through brief misreads.
+- The reticle is smoothed.
+- A release waits 100 ms of open pinch.
+- A flick needs speed, travel and a straight path.
+
+`flickSpeed` stays 1.2 and a travel guard (0.3) was added, so slow releases
+like those measured in the ASL clip still **do not** close tabs. That is by
+design, because the clip contains little deliberate throwing.
+
+**Evidence:** synthetic-landmark property tests (`tests/core/stability.test.ts`)
+and the unchanged real-photo tests.
+
+**Not shown:** that live webcams now point, pinch and flick smoothly for
+everyone. One ASL clip and synthetic hands can't prove that. The user's fresh
+untuned recorded-camera demo is the next check.
+
 ## How to rerun
 
 ```bash

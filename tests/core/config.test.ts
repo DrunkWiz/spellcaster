@@ -39,6 +39,7 @@ const overrides = fc.oneof(
       thumbOutGap: fc.double(),
       pinchBand: fc.oneof(fc.record({ engageBelow: fc.double(), releaseAbove: fc.double() }, { requiredKeys: [] }), fc.anything()),
       flickSpeed: fc.double(),
+      flickMinTravel: fc.double(),
       minConfidence: fc.double(),
     },
     { requiredKeys: [] },
@@ -55,6 +56,7 @@ describe('gesture thresholds config', () => {
       thumbOutGap: 0.5,
       pinchBand: { engageBelow: 0.25, releaseAbove: 0.35 },
       flickSpeed: 1.2,
+      flickMinTravel: 0.3,
       minConfidence: 0.7,
     });
     expect(Object.isFrozen(DEFAULT_THRESHOLDS)).toBe(true);
@@ -110,6 +112,7 @@ describe('gesture thresholds config', () => {
           pinchEngageBelow: read(/engageBelow: ([\d.]+)/),
           pinchReleaseAbove: read(/releaseAbove: ([\d.]+)/),
           flickSpeed: read(/flickSpeed: ([\d.]+)/),
+          flickMinTravel: read(/flickMinTravel: ([\d.]+)/),
           minConfidence: read(/minConfidence: ([\d.]+)/),
         };
         const f = flatten(t);

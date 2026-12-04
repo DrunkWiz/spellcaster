@@ -26,6 +26,11 @@ export interface GestureThresholds {
   /** Release faster than this (palm sizes per second over the flick window) banishes. */
   readonly flickSpeed: number;
   /**
+   * A flick must also move the palm at least this far (palm sizes) within the
+   * flick window, so still-hand jitter can't banish.
+   */
+  readonly flickMinTravel: number;
+  /**
    * Frames whose confidence value is lower are ignored. In the app that value
    * is MediaPipe's handedness score (a quality proxy). The shell also passes
    * this value to MediaPipe's detection, presence and tracking thresholds.
@@ -45,6 +50,7 @@ export const DEFAULT_THRESHOLDS: GestureThresholds = Object.freeze({
   thumbOutGap: 0.5,
   pinchBand: Object.freeze({ engageBelow: 0.25, releaseAbove: 0.35 }),
   flickSpeed: 1.2,
+  flickMinTravel: 0.3,
   minConfidence: CONFIDENCE_FLOOR,
 });
 
@@ -57,6 +63,7 @@ export type ThresholdKey =
   | 'pinchEngageBelow'
   | 'pinchReleaseAbove'
   | 'flickSpeed'
+  | 'flickMinTravel'
   | 'minConfidence';
 
 /** Allowed range for each value. Sliders use the same ranges. */
@@ -69,6 +76,7 @@ export const THRESHOLD_RANGES: Readonly<Record<ThresholdKey, { readonly min: num
   pinchEngageBelow: { min: 0.05, max: 0.6, step: 0.01 },
   pinchReleaseAbove: { min: 0.05, max: 0.8, step: 0.01 },
   flickSpeed: { min: 0.2, max: 6, step: 0.05 },
+  flickMinTravel: { min: 0.05, max: 1.5, step: 0.01 },
   minConfidence: { min: CONFIDENCE_FLOOR, max: 0.99, step: 0.01 },
 };
 
@@ -83,6 +91,7 @@ export function flatten(t: GestureThresholds): Record<ThresholdKey, number> {
     pinchEngageBelow: t.pinchBand.engageBelow,
     pinchReleaseAbove: t.pinchBand.releaseAbove,
     flickSpeed: t.flickSpeed,
+    flickMinTravel: t.flickMinTravel,
     minConfidence: t.minConfidence,
   };
 }
@@ -118,6 +127,7 @@ export function sanitizeThresholds(input: unknown): GestureThresholds {
     thumbOutGap: num(pick(input, 'thumbOutGap'), 'thumbOutGap', d.thumbOutGap),
     pinchBand: { engageBelow, releaseAbove },
     flickSpeed: num(pick(input, 'flickSpeed'), 'flickSpeed', d.flickSpeed),
+    flickMinTravel: num(pick(input, 'flickMinTravel'), 'flickMinTravel', d.flickMinTravel),
     minConfidence: num(pick(input, 'minConfidence'), 'minConfidence', d.minConfidence),
   };
 }
@@ -132,6 +142,7 @@ export function fromFlat(f: Readonly<Partial<Record<ThresholdKey, number>>>): Ge
     thumbOutGap: f.thumbOutGap,
     pinchBand: { engageBelow: f.pinchEngageBelow, releaseAbove: f.pinchReleaseAbove },
     flickSpeed: f.flickSpeed,
+    flickMinTravel: f.flickMinTravel,
     minConfidence: f.minConfidence,
   });
 }
@@ -156,6 +167,7 @@ export function thresholdsSnippet(t: GestureThresholds): string {
     `  thumbOutGap: ${fmt(t.thumbOutGap)},`,
     `  pinchBand: Object.freeze({ engageBelow: ${fmt(t.pinchBand.engageBelow)}, releaseAbove: ${fmt(t.pinchBand.releaseAbove)} }),`,
     `  flickSpeed: ${fmt(t.flickSpeed)},`,
+    `  flickMinTravel: ${fmt(t.flickMinTravel)},`,
     `  minConfidence: ${fmt(t.minConfidence)},`,
     '});',
     '',

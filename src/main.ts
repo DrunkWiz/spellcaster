@@ -546,7 +546,7 @@ function frame(): void {
               features,
               pose: features ? poseFromFeatures(features, pinched, thresholds) : 'none',
               pinched,
-              speed: speedMeter.push(perfNow, features && hand ? hand.landmarks : null, features?.palm ?? 0),
+              motion: speedMeter.push(perfNow, features && hand ? hand.landmarks : null, features?.palm ?? 0),
               paused: ix.paused,
             },
             perfNow,

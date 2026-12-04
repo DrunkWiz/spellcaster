@@ -4,6 +4,18 @@
 // hit-test callbacks, and returns the next state plus events. Banish and jar
 // are only emitted on the release transition out of `holding`, so a grab
 // produces at most one of them.
+//
+// Temporal stability (all time-based, all distances in palm sizes):
+// - Aiming survives brief misclassified frames: once a strict point is seen,
+//   a "point-like" hand keeps aiming, and any other frame within
+//   POINT_GRACE_MS keeps the last reticle (fist, palm and pinch end it).
+// - The reticle is smoothed with a One Euro filter whose cutoff rises with
+//   hand speed: steady when still, responsive when moving.
+// - A held ghost is only released after the pinch has read open for
+//   RELEASE_CONFIRM_MS. While holding, the pinch band counts as still pinched.
+// - A flick needs speed, travel and a fairly straight path over a window of
+//   at least FLICK_MIN_SPAN_MS. The palm trail restarts after any gap longer
+//   than SAMPLE_GAP_MS, so re-detection jumps can't fake a flick.
 
 import { DEFAULT_THRESHOLDS, type GestureThresholds } from './config';
 import { dist, type Point } from './geometry';
@@ -14,6 +26,7 @@ import {
   indexTip,
   palmCenter,
   pinchPoint,
+  pointLike,
   validLandmarks,
   type Pose,
 } from './gestures';
@@ -21,7 +34,20 @@ import {
 // minConfidence and flickSpeed live in config.ts (DEFAULT_THRESHOLDS).
 export const LOST_AFTER_MS = 1000;
 export const FLICK_WINDOW_MS = 150;
-export const MIN_FLICK_SPAN_MS = 40;
+/** The flick window must hold at least this much time of samples. */
+export const MIN_FLICK_SPAN_MS = 60;
+/** Net travel / path length over the window. Jitter wanders, a flick goes one way. */
+export const FLICK_MIN_STRAIGHTNESS = 0.6;
+/** A held pinch must read open this long before the ghost is released. */
+export const RELEASE_CONFIRM_MS = 100;
+/** Aiming survives non-point frames for this long. */
+export const POINT_GRACE_MS = 150;
+/** A gap between palm samples longer than this restarts the trail. */
+export const SAMPLE_GAP_MS = 120;
+/** One Euro filter for the reticle: cutoff (Hz) = MIN + BETA × speed (palm sizes/s). */
+export const SMOOTH_MIN_CUTOFF_HZ = 1.5;
+export const SMOOTH_BETA = 1;
+export const SMOOTH_D_CUTOFF_HZ = 1;
 export const UNDO_HOLD_MS = 600;
 export const PAUSE_HOLD_MS = 1000;
 /** A pinch can grab the ghost that was aimed at this recently. */
@@ -75,6 +101,20 @@ export interface InteractionState {
   readonly lastSeenMs: number | null;
   readonly trackingLost: boolean;
   readonly overJar: boolean;
+  /** While holding: when the pinch first read open (release pending), else null. */
+  readonly releaseSinceMs: number | null;
+  /** Last time a point (strict, or point-like while aiming) was seen. */
+  readonly lastPointMs: number | null;
+  /** One Euro filter state for the reticle. */
+  readonly smooth: Smooth | null;
+}
+
+export interface Smooth {
+  readonly t: number;
+  readonly x: number;
+  readonly y: number;
+  readonly dx: number;
+  readonly dy: number;
 }
 
 export type InteractionEvent =
@@ -109,6 +149,9 @@ export function initialState(): InteractionState {
     lastSeenMs: null,
     trackingLost: false,
     overJar: false,
+    releaseSinceMs: null,
+    lastPointMs: null,
+    smooth: null,
   };
 }
 
@@ -118,7 +161,64 @@ const NOT_HOLDING = {
   heldPoint: null,
   samples: [],
   overJar: false,
+  releaseSinceMs: null,
 } as const;
+
+const alphaFor = (cutoffHz: number, dtS: number) => 1 / (1 + 1 / (2 * Math.PI * cutoffHz * dtS));
+
+/** One Euro filter step for a point, with speed measured in palm sizes per second. */
+export function smoothPoint(prev: Smooth | null, p: Point, t: number, palm: number): Smooth {
+  const dtS = prev ? (t - prev.t) / 1000 : 0;
+  if (!prev || !(dtS > 0) || dtS > 0.5 || !(palm > 0)) return { t, x: p.x, y: p.y, dx: 0, dy: 0 };
+  const ad = alphaFor(SMOOTH_D_CUTOFF_HZ, dtS);
+  const dx = prev.dx + ad * ((p.x - prev.x) / dtS - prev.dx);
+  const dy = prev.dy + ad * ((p.y - prev.y) / dtS - prev.dy);
+  const speed = Math.hypot(dx, dy) / palm;
+  const a = alphaFor(SMOOTH_MIN_CUTOFF_HZ + SMOOTH_BETA * speed, dtS);
+  return { t, x: prev.x + a * (p.x - prev.x), y: prev.y + a * (p.y - prev.y), dx, dy };
+}
+
+export interface FlickMetrics {
+  /** Palm sizes per second, first to last sample. */
+  readonly speed: number;
+  /** Net distance, palm sizes. */
+  readonly travel: number;
+  /** travel / path length, 0..1. */
+  readonly straightness: number;
+  readonly spanMs: number;
+}
+
+/** Flick measurements over the FLICK_WINDOW_MS ending at `endMs`. */
+export function flickMetrics(samples: readonly Sample[], endMs: number): FlickMetrics {
+  const w = samples.filter((s) => s.t <= endMs && endMs - s.t <= FLICK_WINDOW_MS);
+  const none = { speed: 0, travel: 0, straightness: 0, spanMs: 0 };
+  if (w.length < 2) return none;
+  const first = w[0] as Sample;
+  const last = w[w.length - 1] as Sample;
+  const spanMs = last.t - first.t;
+  let palm = 0;
+  let path = 0;
+  for (let i = 0; i < w.length; i++) {
+    palm += (w[i] as Sample).palm;
+    if (i > 0) path += dist(w[i - 1] as Sample, w[i] as Sample);
+  }
+  palm /= w.length;
+  if (!(palm > 0) || !(spanMs > 0)) return none;
+  const net = dist(first, last);
+  const m = { speed: net / palm / (spanMs / 1000), travel: net / palm, straightness: path > 0 ? net / path : 0, spanMs };
+  return Object.values(m).every(Number.isFinite) ? m : none;
+}
+
+export function isFlick(m: FlickMetrics, cfg: GestureThresholds): boolean {
+  return m.spanMs >= MIN_FLICK_SPAN_MS && m.speed > cfg.flickSpeed && m.travel >= cfg.flickMinTravel && m.straightness >= FLICK_MIN_STRAIGHTNESS;
+}
+
+/** Appends a palm sample, restarting the trail after a gap and keeping a little more than one window. */
+function pushSample(samples: readonly Sample[], s: Sample): Sample[] {
+  const last = samples[samples.length - 1];
+  const base = last && s.t - last.t <= SAMPLE_GAP_MS && s.t >= last.t ? samples : [];
+  return [...base, s].filter((x) => s.t - x.t <= FLICK_WINDOW_MS + RELEASE_CONFIRM_MS + SAMPLE_GAP_MS);
+}
 
 /** Speed of the palm centre over the sample window, in palm sizes per second. */
 export function flickSpeed(samples: readonly Sample[]): number {
@@ -185,14 +285,18 @@ export function step(
         beamFrom: null,
         hoverId: null,
         lastAim: null,
+        lastPointMs: null,
+        smooth: null,
       },
       events,
     };
   }
 
-  // 2. Classify.
-  const { pose, pinched } = classify(lm, state.pinched, cfg);
-  const palm = handFeatures(lm, cfg)?.palm ?? 0;
+  // 2. Classify. While holding, the hysteresis band counts as still pinched.
+  const holding = state.phase === 'holding' && state.heldId !== null;
+  const { pose, pinched } = classify(lm, state.pinched || holding, cfg);
+  const features = handFeatures(lm, cfg);
+  const palm = features?.palm ?? 0;
   if (state.trackingLost) events.push({ type: 'trackingFound' });
 
   // 3. Pose holds (fist = undo, palm = pause toggle), once per hold.
@@ -228,7 +332,7 @@ export function step(
   if (paused) {
     if (state.phase === 'holding' && state.heldId !== null) events.push({ type: 'release', id: state.heldId });
     return {
-      state: { ...next, ...NOT_HOLDING, reticle: null, beamFrom: null, hoverId: null, lastAim: null },
+      state: { ...next, ...NOT_HOLDING, reticle: null, beamFrom: null, hoverId: null, lastAim: null, lastPointMs: null, smooth: null },
       events,
     };
   }
@@ -237,8 +341,8 @@ export function step(
   const sample: Sample = { t: now, x: center.x, y: center.y, palm };
 
   // 5. Holding.
-  if (state.phase === 'holding' && state.heldId !== null) {
-    const samples = [...state.samples, sample].filter((s) => s.t <= now && now - s.t <= FLICK_WINDOW_MS);
+  if (holding && state.heldId !== null) {
+    const samples = pushSample(state.samples, sample);
     if (pinched) {
       const heldPoint = pinchPoint(lm);
       return {
@@ -251,7 +355,18 @@ export function step(
           beamFrom: null,
           hoverId: null,
           overJar: world.inJar(heldPoint),
+          releaseSinceMs: null,
+          smooth: null,
         },
+        events,
+      };
+    }
+    // Pinch reads open. Wait RELEASE_CONFIRM_MS before acting, so one noisy
+    // frame (or a hand re-detected after a gap) doesn't drop the ghost.
+    const since = state.releaseSinceMs ?? now;
+    if (now - since < RELEASE_CONFIRM_MS) {
+      return {
+        state: { ...next, phase: 'holding', samples, releaseSinceMs: since, beamFrom: null, hoverId: null, smooth: null },
         events,
       };
     }
@@ -261,8 +376,13 @@ export function step(
     if (world.inJar(releasePoint)) {
       events.push({ type: 'jar', id });
     } else {
-      const speed = flickSpeed(samples);
-      if (speed > cfg.flickSpeed) events.push({ type: 'banish', id, speed });
+      // Judge the motion that led into the release, or the motion during it.
+      // "Into the release" = the window ending at the last frame still pinched.
+      const pinchedTs = samples.filter((x) => x.t < since).map((x) => x.t);
+      const atOpen = flickMetrics(samples, pinchedTs.length ? Math.max(...pinchedTs) : since);
+      const atRelease = flickMetrics(samples, now);
+      const m = isFlick(atOpen, cfg) ? atOpen : atRelease;
+      if (isFlick(m, cfg)) events.push({ type: 'banish', id, speed: m.speed });
     }
     events.push({ type: 'release', id });
     next = { ...next, ...NOT_HOLDING, lastAim: null };
@@ -274,14 +394,37 @@ export function step(
   let beamFrom: Point | null = null;
   let hoverId: string | null = null;
   let lastAim = next.lastAim;
+  let lastPointMs = state.lastPointMs;
+  let smooth: Smooth | null = null;
+  let shownPose: Pose = pose;
 
-  if (pose === 'point') {
+  const wasAiming = state.phase === 'aiming';
+  const intentional = pose === 'fist' || pose === 'palm' || pinched;
+  const strict = pose === 'point';
+  const loose = wasAiming && !intentional && features !== null && pointLike(features);
+  const grace = wasAiming && !intentional && lastPointMs !== null && now - lastPointMs <= POINT_GRACE_MS;
+
+  if (strict || loose) {
     phase = 'aiming';
+    shownPose = 'point';
+    lastPointMs = now;
     beamFrom = indexTip(lm);
-    reticle = aimPoint(lm);
+    smooth = smoothPoint(state.smooth, aimPoint(lm), now, palm);
+    reticle = { x: smooth.x, y: smooth.y };
     hoverId = world.hitTest(reticle);
     if (hoverId !== null) lastAim = { id: hoverId, atMs: now };
+  } else if (grace) {
+    // Brief misread: keep the last aim steady instead of flickering off.
+    phase = 'aiming';
+    shownPose = 'point';
+    smooth = state.smooth;
+    beamFrom = state.beamFrom;
+    reticle = state.reticle;
+    hoverId = state.hoverId;
+  } else {
+    lastPointMs = null;
   }
+  next = { ...next, pose: shownPose, lastPointMs, smooth };
 
   const risingEdge = pinched && !state.pinched && state.phase !== 'holding';
   if (risingEdge) {
@@ -302,6 +445,9 @@ export function step(
           lastAim: null,
           samples: [sample],
           overJar: world.inJar(p),
+          releaseSinceMs: null,
+          lastPointMs: null,
+          smooth: null,
         },
         events,
       };

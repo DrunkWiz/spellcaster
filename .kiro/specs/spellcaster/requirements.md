@@ -276,6 +276,22 @@ my own hand, because the defaults were only checked against synthetic hands.
    footer, tuning panel or jar. Tab order and the 1–60 ghost guarantees SHALL
    hold.
 
+## Requirement 17: Stable defaults
+
+1. Aiming SHALL tolerate brief misclassified frames (up to 150 ms) and
+   roughly-pointing hands after a clear point, and SHALL end at once on a
+   fist, open palm or pinch. The reticle SHALL be smoothed adaptively, with
+   palm-normalised speed so scale doesn't change the smoothing.
+2. A held ghost SHALL be released only after the pinch reads open for
+   100 ms. Low-confidence gaps under 1 s SHALL NOT release it.
+3. A flick SHALL require speed above `flickSpeed`, at least `flickMinTravel`
+   of net travel, a straightness of at least 0.6, and a measured span of at
+   least 60 ms. Still-hand jitter, shaking, slow releases (≤ 1 palm size/s)
+   and position jumps across tracking gaps SHALL NOT banish.
+4. Jar priority, the fist-vs-thumb and fist-vs-pinch guards, confidence and
+   tracking-loss safety, and at most one action per grab SHALL be preserved.
+   Saved threshold overrides SHALL be kept; new fields fall back to defaults.
+
 ## Known deviation
 
 The brief asks for the *lite* hand model. MediaPipe only publishes one

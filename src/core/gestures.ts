@@ -108,6 +108,16 @@ export function handFeatures(input: unknown, cfg: GestureThresholds = DEFAULT_TH
   };
 }
 
+/**
+ * Loose "still pointing" test, used only to *stay* aiming once a strict point
+ * was seen: the index isn't curled and no other finger is extended. Real
+ * fingers often sit in the ambiguous band between curled and extended.
+ */
+export function pointLike(f: HandFeatures): boolean {
+  const [index, middle, ring, pinky] = f.fingers;
+  return index !== 'curled' && middle !== 'extended' && ring !== 'extended' && pinky !== 'extended';
+}
+
 export function poseFromFeatures(f: HandFeatures, pinched: boolean, cfg: GestureThresholds = DEFAULT_THRESHOLDS): Pose {
   if (pinched) return 'pinch';
   const [index, middle, ring, pinky] = f.fingers;

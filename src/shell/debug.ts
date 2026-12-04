@@ -17,7 +17,7 @@ import {
 } from '../core/config';
 import type { Point } from '../core/geometry';
 import { palmCenter, type HandFeatures, type Pose } from '../core/gestures';
-import { FLICK_WINDOW_MS, flickSpeed, type Sample } from '../core/interaction';
+import { FLICK_WINDOW_MS, flickMetrics, isFlick, SAMPLE_GAP_MS, type FlickMetrics, type Sample } from '../core/interaction';
 
 const STORAGE_KEY = 'spellcaster.thresholds.v1';
 
@@ -43,15 +43,18 @@ function saveThresholds(t: GestureThresholds): void {
 export class SpeedMeter {
   private samples: Sample[] = [];
 
-  push(nowMs: number, lm: readonly Point[] | null, palm: number): number {
+  /** Same measurement the flick test uses (core flickMetrics), over the last 150 ms. */
+  push(nowMs: number, lm: readonly Point[] | null, palm: number): FlickMetrics | null {
     if (!lm || !(palm > 0)) {
       this.samples = [];
-      return 0;
+      return null;
     }
     const c = palmCenter(lm);
+    const last = this.samples[this.samples.length - 1];
+    if (last && nowMs - last.t > SAMPLE_GAP_MS) this.samples = [];
     this.samples.push({ t: nowMs, x: c.x, y: c.y, palm });
     this.samples = this.samples.filter((s) => nowMs - s.t <= FLICK_WINDOW_MS);
-    return flickSpeed(this.samples);
+    return flickMetrics(this.samples, nowMs);
   }
 }
 
@@ -61,7 +64,7 @@ export interface TuningReadout {
   readonly features: HandFeatures | null;
   readonly pose: Pose;
   readonly pinched: boolean;
-  readonly speed: number;
+  readonly motion: FlickMetrics | null;
   readonly paused: boolean;
 }
 
@@ -74,6 +77,7 @@ const SLIDERS: ReadonlyArray<{ key: ThresholdKey; label: string }> = [
   { key: 'palmMinPinchRatio', label: 'Open palm needs thumb gap above' },
   { key: 'thumbOutGap', label: 'Thumb raised (not a fist) above this gap; raise it if fists fail' },
   { key: 'flickSpeed', label: 'Flick faster than (palms/s)' },
+  { key: 'flickMinTravel', label: 'Flick must travel at least (palms, in 150 ms)' },
   { key: 'minConfidence', label: 'Ignore handedness score below; also MediaPipe detector thresholds (floor 0.7)' },
 ];
 
@@ -287,6 +291,7 @@ export class TuningPanel {
     f.ratios.forEach((ratio, i) => this.set(`finger${i}`, `${f2(ratio)} · ${f.fingers[i]}`));
     this.set('thumb', `${f2(f.thumbGap)} · ${f.thumbOut ? 'raised' : 'tucked'}`);
     this.set('confidence', `${f2(r.confidence)}${gated ? ' · below threshold, ignored' : ''}`);
-    this.set('speed', `${f2(r.speed)} palms/s${r.speed > c.flickSpeed ? ' · flick' : ''}`);
+    const m = r.motion;
+    this.set('speed', m ? `${f2(m.speed)} palms/s · travel ${f2(m.travel)} · straight ${f2(m.straightness)}${isFlick(m, c) ? ' · flick' : ''}` : '–');
   }
 }

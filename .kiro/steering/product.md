@@ -25,7 +25,7 @@ cleaner, built for Kiroween 2026 (Costume Contest). The haunted look has to
 | Point (index out, others curled) | Moves the aim reticle; a beam comes from the fingertip |
 | Pinch (engage < 0.25, release > 0.35 palm sizes) | Grabs the ghost under the reticle |
 | Release over the jar | Jar: bookmark into "Spellcaster Jar" (created if missing), then close |
-| Release while moving > 1.2 palm sizes/s over the last 150 ms | Banish: close the tab |
+| Release after a deliberate move: > 1.2 palm sizes/s **and** ≥ 0.3 palm sizes of fairly straight travel over 150 ms | Banish: close the tab |
 | Slow release elsewhere | Nothing |
 | Fist held 0.6 s (thumb tucked; a thumbs-up is not a fist) | Undo the last banish or jar (`chrome.sessions.restore`) |
 | Open palm held 1 s | Pause or resume tracking |

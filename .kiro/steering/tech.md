@@ -43,6 +43,12 @@ inclusion: always
   `localStorage` (never `chrome.storage`, which would need a new permission)
   and always pass through `sanitizeThresholds`. `minConfidence` never goes
   below `CONFIDENCE_FLOOR` (0.7).
+- Temporal stability lives in `core/interaction.ts` and is time-based and
+  palm-normalised: point grace (150 ms) and point-like hold, a One Euro
+  reticle filter, release confirmation (100 ms open), and the flick guards
+  (speed, travel, straightness, span ≥ 60 ms, trail reset after gaps > 120 ms).
+  Never loosen them to make one clip pass, and never let a slow release close
+  a tab.
 - Mirror x **once**, in `shell/camera.ts`. Everything downstream works in
   mirrored screen pixels.
 - Hand maths uses 2D Euclidean distances divided by palm size, so the classifier

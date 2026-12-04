@@ -83,3 +83,11 @@ phase 3) before any visual polish. Commit and push to `main` after each phase.
 - [x] 9.4 Empty state; summary with a prominent total, Continue and Close; Escape never restarts the camera; End becomes Summary after ending. _Req 16.4_
 - [x] 9.5 Layout: `gridFor` prefers two or more rows for 5+ ghosts when they keep at least 75% size; `playArea` takes measured top and bottom insets; the field is published as `data-field` for tests. Property tests for tab order and insets. _Req 16.5_
 - [x] 9.6 `tests/browser/ui.e2e.ts`, with existing browser tests aiming via the real field. Before/after screenshots in `docs/ui-review/`. Commit "Phase 9".
+
+## Phase 10: Stable defaults (pointing, pinching, flicking)
+
+- [x] 10.1 Aiming stability: point grace, point-like hold, One Euro reticle filter (time-based, palm-normalised). _Req 17.1_
+- [x] 10.2 Release confirmation (100 ms) with in-band hold while holding; gap and lost-hand safety reviewed. _Req 17.2_
+- [x] 10.3 Flick guards: speed, travel (`flickMinTravel` 0.3, tunable), straightness, span; trail reset after gaps. _Req 17.3_
+- [x] 10.4 `tests/core/stability.test.ts`: positive and negative regressions (aim grace, jitter damping, scale invariance, noisy open frame, in-band wobble, confidence gaps, re-detection jump, lost during release, slow release, jitter, shaking, deliberate flick). Existing tests updated for release confirmation; real-photo tests unchanged. _Req 17.4_
+- [x] 10.5 Docs and steering. Commit "Phase 10". **Pending:** Windows browser suite and a fresh untuned recorded-camera demo by the user.

@@ -45,6 +45,8 @@ function hold(t0: number, t1: number, make: (t: number) => Point[] | null, dt = 
 }
 
 const aimAtA = (t: number): F => ({ t, lm: pointingAt(150, 150) });
+/** An opened (released) pinch held still at (x, y) long enough to pass RELEASE_CONFIRM_MS. */
+const opened = (t: number, x: number, y: number): F[] => [0, 33, 66, 100].map((d) => ({ t: t + d, lm: pinchHand(x, y, 0.6) }));
 
 describe('interaction: scripted gestures', () => {
   it('point → aiming with a hover target', () => {
@@ -58,7 +60,7 @@ describe('interaction: scripted gestures', () => {
     const frames: F[] = [aimAtA(0), { t: 33, lm: pinchHand(150, 150) }];
     // Move 100 px (1 palm) per 33 ms ≈ 30 palms/s.
     for (let i = 1; i <= 3; i++) frames.push({ t: 33 + i * 33, lm: pinchHand(150 + i * 100, 150) });
-    frames.push({ t: 33 + 4 * 33, lm: pinchHand(150 + 4 * 100, 150, 0.6) });
+    frames.push(...opened(33 + 4 * 33, 150 + 4 * 100, 150));
     const { types, events, state } = run(frames);
     expect(types).toEqual(['grab', 'banish', 'release']);
     expect(events[1]).toMatchObject({ type: 'banish', id: 'a' });
@@ -69,7 +71,7 @@ describe('interaction: scripted gestures', () => {
     // ~3 palms/s: 100 px palm moving 10 px per 33 ms frame.
     const frames: F[] = [aimAtA(0), { t: 33, lm: pinchHand(150, 150) }];
     for (let i = 1; i <= 6; i++) frames.push({ t: 33 + i * 33, lm: pinchHand(150 + i * 10, 150) });
-    frames.push({ t: 33 + 7 * 33, lm: pinchHand(220, 150, 0.6) });
+    frames.push(...opened(33 + 7 * 33, 220, 150));
     const runWith = (cfg: GestureThresholds, conf = 0.95) => {
       let s = initialState();
       const out: string[] = [];
@@ -88,7 +90,7 @@ describe('interaction: scripted gestures', () => {
   it('a slow release elsewhere does nothing', () => {
     const frames: F[] = [aimAtA(0), { t: 33, lm: pinchHand(150, 150) }];
     for (let i = 1; i <= 10; i++) frames.push({ t: 33 + i * 33, lm: pinchHand(150 + i * 2, 150) });
-    frames.push({ t: 33 + 11 * 33, lm: pinchHand(172, 150, 0.6) });
+    frames.push(...opened(33 + 11 * 33, 172, 150));
     const { types } = run(frames);
     expect(types).toEqual(['grab', 'release']);
   });
@@ -97,18 +99,18 @@ describe('interaction: scripted gestures', () => {
     // 100 px palm, 1 palm/s = 0.1 px/ms → 3.3 px per 33 ms frame.
     const frames: F[] = [{ t: 0, lm: pinchHand(150, 150) }];
     for (let i = 1; i <= 8; i++) frames.push({ t: i * 33, lm: pinchHand(150 + i * 3.3, 150) });
-    frames.push({ t: 9 * 33, lm: pinchHand(150 + 9 * 3.3, 150, 0.6) });
+    frames.push(...opened(9 * 33, 150 + 9 * 3.3, 150));
     expect(run(frames).types).toEqual(['grab', 'release']);
   });
 
   it('releasing over the jar jars the ghost (even when moving fast)', () => {
     const slow: F[] = [{ t: 0, lm: pinchHand(150, 150) }, { t: 33, lm: pinchHand(1075, 675) }];
     slow.push(...hold(66, 400, () => pinchHand(1075, 675)));
-    slow.push({ t: 400, lm: pinchHand(1075, 675, 0.6) });
+    slow.push(...opened(400, 1075, 675));
     expect(run(slow).types).toEqual(['grab', 'jar', 'release']);
 
     // Ghost 'a' grabbed, then thrown fast into the jar: jar wins over flick.
-    const fastRun: F[] = [{ t: 0, lm: pinchHand(150, 150) }, { t: 33, lm: pinchHand(900, 675) }, { t: 66, lm: pinchHand(1075, 675) }, { t: 99, lm: pinchHand(1075, 675, 0.6) }];
+    const fastRun: F[] = [{ t: 0, lm: pinchHand(150, 150) }, { t: 33, lm: pinchHand(900, 675) }, { t: 66, lm: pinchHand(1075, 675) }, ...opened(99, 1075, 675)];
     expect(run(fastRun).types).toEqual(['grab', 'jar', 'release']);
   });
 

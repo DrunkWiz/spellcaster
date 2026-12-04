@@ -332,6 +332,25 @@ tracker's MediaPipe thresholds are updated with `setOptions`.
   Continue and the permission watcher never call `getUserMedia`. The summary
   dialog only resumes when `returnValue === 'continue'`.
 
+## Phase 10 notes (stable defaults)
+
+- **Aiming.** A strict `point` starts aiming. While aiming, `pointLike`
+  (index not curled, no other finger extended) keeps it going, and any other
+  frame within `POINT_GRACE_MS` (150) keeps the last reticle. Fist, palm and
+  pinch end it immediately. The reported pose is `point` while aiming.
+- **Reticle.** A One Euro filter: cutoff = 1.5 Hz + 1 × speed (palm sizes/s),
+  derivative cutoff 1 Hz. It resets on gaps over 0.5 s.
+- **Release.** While holding, `classify` gets `prev = true`, so the band
+  counts as pinched. An open reading starts `releaseSinceMs`; the release
+  fires after 100 ms. The jar test uses the last pinched point.
+- **Flick.** `flickMetrics` measures speed, travel, straightness and span over
+  150 ms, for two windows: the one ending at the last pinched frame, and the
+  one ending at confirmation. Either may pass `isFlick`. The trail restarts
+  when samples are more than 120 ms apart.
+- **Defaults.** `flickSpeed` stays 1.2 (from the brief). The new
+  `flickMinTravel` is 0.3: a property test found ±0.09-palm per-frame jitter
+  reaching 0.2 travel, and 0.3 still leaves a 3 palm-sizes/s throw passing.
+
 ## Error handling
 
 - A camera error shows a help panel with retry and keeps mouse mode working.

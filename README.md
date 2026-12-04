@@ -48,7 +48,7 @@ Use one hand, held up in front of the camera.
 |---|---|---|
 | **Point** | Index finger out, other fingers curled | Moves the aim reticle. A beam comes from your fingertip, and ghosts' eyes follow it. |
 | **Pinch** | Thumb tip to index tip | Grabs the ghost under the reticle (or the one you aimed at in the last 0.4 s). |
-| **Flick** | Release the pinch while moving faster than 1.2 palm-widths per second | **Banish**: closes the tab. |
+| **Flick** | Release the pinch with a quick, deliberate throw: faster than 1.2 palm-widths per second and at least 0.3 palm-widths of fairly straight travel within 150 ms | **Banish**: closes the tab. |
 | **Drop in jar** | Release the pinch over the jar (bottom right) | **Jar**: bookmarks the tab into a folder called *Spellcaster Jar* (created if missing), then closes it. |
 | **Slow release** | Release anywhere else, slowly | Nothing. The ghost floats back. |
 | **Fist** | Hold for 0.6 s, with the thumb tucked over the fingers (a thumbs-up doesn't count) | **Undo** the last banish or jar. The tab comes back through `chrome.sessions.restore`, and a jarred bookmark is removed. |
@@ -80,6 +80,15 @@ Details:
   held ghost without acting on it.
 - If you release over the jar while moving fast, jar wins over flick, because
   it is the gentler action.
+- **Smoothing and forgiveness** (all time-based, measured in palm sizes):
+  - Once you point, aiming continues while the hand still looks roughly like
+    a point, and survives up to 150 ms of misread frames. Fist, palm and pinch
+    end it immediately.
+  - The reticle is smoothed, more when still and less when moving.
+  - A held ghost is released only after the pinch has read open for 100 ms,
+    so one noisy frame or a short tracking blip doesn't drop it.
+  - Shaking, jitter, slow releases and a hand re-detected after a gap can't
+    count as a flick.
 
 ## Tuning on a real hand
 
