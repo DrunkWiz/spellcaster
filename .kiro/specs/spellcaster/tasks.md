@@ -65,3 +65,12 @@ phase 3) before any visual polish. Commit and push to `main` after each phase.
 - [x] 7.4 `docs/demo-script.md` and `docs/submission-draft.md`. _Req 14.4_
 - [x] 7.5 Fixes from independent verification: `check-dist` vendor exemption on Windows paths (`scripts/dist-rules.mjs` plus tests); failed-restore entries kept in the summary (`Score.settled`) with regression and property tests; confidence wording corrected to "handedness score" with MediaPipe's real detector thresholds. _Req 14.5 to 14.7_
 - [x] 7.6 All checks plus `npm run test:browser`. Commit "Phase 7".
+
+## Phase 8: Webcam-free validation on real hand photos
+
+- [x] 8.1 Official MediaPipe test photos and expected landmarks in `tests/fixtures/mediapipe/` (Apache 2.0, SHA-256 in SOURCES.md, image hashes matching MediaPipe's own pins). _Req 15.1_
+- [x] 8.2 `tests/core/real-landmarks.test.ts`: classifier on MediaPipe's expected landmarks, labelled transforms, and simulated-hold replay (fist undo, thumbs-up no undo, point aims, confidence gate). _Req 15.2_
+- [x] 8.3 `tests/browser/real-photos.e2e.ts`: photos as a still camera through the bundled HandLandmarker, read from the tuning panel (point, fist undo, palm pause, thumbs-up, victory). _Req 15.2_
+- [x] 8.4 Defect: a thumbs-up classified as fist and could undo. Added the scale/mirror-invariant thumb gap (`thumbOutGap` 0.5, tunable, shown in the panel), with real-photo regression tests and synthetic invariance and ambiguity tests. _Req 15.3_
+- [x] 8.5 `tests/browser/fallback.e2e.ts`: camera missing and denied, with full mouse fallback; audible-tab protection with real unmuted audio (skips if there is no audio device). _Req 15.4_
+- [x] 8.6 `docs/real-hand-validation.md` report. README, steering and submission draft updated. Commit "Phase 8".

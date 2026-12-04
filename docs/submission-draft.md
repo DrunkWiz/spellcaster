@@ -112,15 +112,24 @@ stops drift and flicker.
   with a fake camera. This covers tab actions, undo, the jar, protected tabs,
   the summary, the tuning panel and panel overlap at three laptop sizes.
 
-**Not yet validated: real-webcam gesture recognition.**
-- The gesture thresholds (pinch band, finger extension ratios, the pinch
-  index-reach guard, flick speed, confidence) were tuned only against
-  synthetic landmarks. They have not been tested on real hands, cameras or
-  lighting.
+**Partly verified on real hand photos, but not on a webcam.** See
+[real-hand-validation.md](real-hand-validation.md).
+- Five official MediaPipe test photos went through the bundled model as a
+  still camera image.
+- Point, fist (a held fist undoes once) and open palm (held, it pauses once)
+  were recognised. Thumbs-up and victory correctly trigger nothing.
+- A real defect was found and fixed: a thumbs-up used to count as a fist.
+- Camera missing and denied, with full mouse fallback, are verified.
+- Audible-tab protection is verified with real tab audio.
+
+**Not yet validated: live-webcam gesture recognition.**
+- Moving hands, flick, drag-to-jar by hand, and pinch on a real hand have not
+  been tested. No licence-traceable real pinch photo exists in the set.
+- The thresholds have been checked on only 5 real still photos, not on a
+  range of hands, cameras or lighting.
 - A tuning panel (`?debug=1`) is provided for this. Record the outcome of the
   real-webcam rehearsal here before submitting: _[fill in]_
 - The confidence gate uses MediaPipe's *handedness* score as a frame-quality
   proxy, plus MediaPipe's own detection, presence and tracking thresholds. It
   is not a single "is this a hand" probability.
-- The audible-tab protection is implemented but not exercised by the headless
-  checks, because headless Chromium mutes audio.
+

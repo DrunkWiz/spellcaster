@@ -15,6 +15,12 @@ export interface GestureThresholds {
   readonly pinchMinIndexReach: number;
   /** An open palm needs the thumb tip at least this far from the index tip (palm sizes). */
   readonly palmMinPinchRatio: number;
+  /**
+   * Thumb counts as raised (not part of a fist) when its tip is farther than
+   * this from every finger joint (landmarks 5–20), in palm sizes. A tucked or
+   * wrapped thumb rests on the fingers; a thumbs-up stands clear of them.
+   */
+  readonly thumbOutGap: number;
   /** Pinch engages below `engageBelow` and releases above `releaseAbove` (palm sizes). */
   readonly pinchBand: Band;
   /** Release faster than this (palm sizes per second over the flick window) banishes. */
@@ -36,6 +42,7 @@ export const DEFAULT_THRESHOLDS: GestureThresholds = Object.freeze({
   curledRatio: 1.0,
   pinchMinIndexReach: 1.1,
   palmMinPinchRatio: 0.45,
+  thumbOutGap: 0.5,
   pinchBand: Object.freeze({ engageBelow: 0.25, releaseAbove: 0.35 }),
   flickSpeed: 1.2,
   minConfidence: CONFIDENCE_FLOOR,
@@ -46,6 +53,7 @@ export type ThresholdKey =
   | 'curledRatio'
   | 'pinchMinIndexReach'
   | 'palmMinPinchRatio'
+  | 'thumbOutGap'
   | 'pinchEngageBelow'
   | 'pinchReleaseAbove'
   | 'flickSpeed'
@@ -57,6 +65,7 @@ export const THRESHOLD_RANGES: Readonly<Record<ThresholdKey, { readonly min: num
   curledRatio: { min: 0.6, max: 1.3, step: 0.01 },
   pinchMinIndexReach: { min: 0, max: 2, step: 0.01 },
   palmMinPinchRatio: { min: 0, max: 1.5, step: 0.01 },
+  thumbOutGap: { min: 0.1, max: 1.5, step: 0.01 },
   pinchEngageBelow: { min: 0.05, max: 0.6, step: 0.01 },
   pinchReleaseAbove: { min: 0.05, max: 0.8, step: 0.01 },
   flickSpeed: { min: 0.2, max: 6, step: 0.05 },
@@ -70,6 +79,7 @@ export function flatten(t: GestureThresholds): Record<ThresholdKey, number> {
     curledRatio: t.curledRatio,
     pinchMinIndexReach: t.pinchMinIndexReach,
     palmMinPinchRatio: t.palmMinPinchRatio,
+    thumbOutGap: t.thumbOutGap,
     pinchEngageBelow: t.pinchBand.engageBelow,
     pinchReleaseAbove: t.pinchBand.releaseAbove,
     flickSpeed: t.flickSpeed,
@@ -105,6 +115,7 @@ export function sanitizeThresholds(input: unknown): GestureThresholds {
     curledRatio,
     pinchMinIndexReach: num(pick(input, 'pinchMinIndexReach'), 'pinchMinIndexReach', d.pinchMinIndexReach),
     palmMinPinchRatio: num(pick(input, 'palmMinPinchRatio'), 'palmMinPinchRatio', d.palmMinPinchRatio),
+    thumbOutGap: num(pick(input, 'thumbOutGap'), 'thumbOutGap', d.thumbOutGap),
     pinchBand: { engageBelow, releaseAbove },
     flickSpeed: num(pick(input, 'flickSpeed'), 'flickSpeed', d.flickSpeed),
     minConfidence: num(pick(input, 'minConfidence'), 'minConfidence', d.minConfidence),
@@ -118,6 +129,7 @@ export function fromFlat(f: Readonly<Partial<Record<ThresholdKey, number>>>): Ge
     curledRatio: f.curledRatio,
     pinchMinIndexReach: f.pinchMinIndexReach,
     palmMinPinchRatio: f.palmMinPinchRatio,
+    thumbOutGap: f.thumbOutGap,
     pinchBand: { engageBelow: f.pinchEngageBelow, releaseAbove: f.pinchReleaseAbove },
     flickSpeed: f.flickSpeed,
     minConfidence: f.minConfidence,
@@ -141,6 +153,7 @@ export function thresholdsSnippet(t: GestureThresholds): string {
     `  curledRatio: ${fmt(t.curledRatio)},`,
     `  pinchMinIndexReach: ${fmt(t.pinchMinIndexReach)},`,
     `  palmMinPinchRatio: ${fmt(t.palmMinPinchRatio)},`,
+    `  thumbOutGap: ${fmt(t.thumbOutGap)},`,
     `  pinchBand: Object.freeze({ engageBelow: ${fmt(t.pinchBand.engageBelow)}, releaseAbove: ${fmt(t.pinchBand.releaseAbove)} }),`,
     `  flickSpeed: ${fmt(t.flickSpeed)},`,
     `  minConfidence: ${fmt(t.minConfidence)},`,

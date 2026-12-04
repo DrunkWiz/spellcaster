@@ -76,7 +76,9 @@ Non-finite values release. `PINCH_BAND = {engageBelow: 0.25, releaseAbove: 0.35}
   - `pinched = hysteresis(pinchedPrev, pinchRatio)`, except that a new pinch
     cannot *engage* while `indexReach < 1.1`. This stops a fist, where the
     thumb rests near the curled index tip, from being read as a pinch.
-  - pose priority: `pinch` (when pinched) → `fist` (all four curled) → `palm`
+  - pose priority: `pinch` (when pinched) → `fist` (all four curled **and the
+    thumb tucked**: thumb tip within `thumbOutGap` = 0.5 palm sizes of a finger
+    joint 5–20; otherwise `none`, so a thumbs-up can't undo) → `palm`
     (all four extended and `pinchRatio > 0.45`) → `point` (index extended,
     others curled) → `none`.
   - Invalid input returns `{pose: 'none', pinched: false}`.

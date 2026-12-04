@@ -72,6 +72,7 @@ const SLIDERS: ReadonlyArray<{ key: ThresholdKey; label: string }> = [
   { key: 'pinchReleaseAbove', label: 'Pinch releases above' },
   { key: 'pinchMinIndexReach', label: 'New pinch needs index reach of at least' },
   { key: 'palmMinPinchRatio', label: 'Open palm needs thumb gap above' },
+  { key: 'thumbOutGap', label: 'Thumb raised (not a fist) when clear of fingers by' },
   { key: 'flickSpeed', label: 'Flick faster than (palms/s)' },
   { key: 'minConfidence', label: 'Ignore handedness score below; also MediaPipe detector thresholds (floor 0.7)' },
 ];
@@ -133,6 +134,7 @@ export class TuningPanel {
     row('pinchRatio', 'Pinch ratio');
     row('indexReach', 'Index reach');
     FINGER_NAMES.forEach((n, i) => row(`finger${i}`, `${n} tip/pip`));
+    row('thumb', 'Thumb gap to fingers');
     row('confidence', 'Handedness score');
     row('speed', 'Hand speed');
     this.root.append(live);
@@ -271,7 +273,7 @@ export class TuningPanel {
     const f = r.features;
     if (r.confidence === null || !f) {
       this.set('pose', r.confidence === null ? 'no hand' : 'invalid landmarks');
-      for (const k of ['pinched', 'pinchRatio', 'indexReach', 'finger0', 'finger1', 'finger2', 'finger3', 'speed']) this.set(k, '–');
+      for (const k of ['pinched', 'pinchRatio', 'indexReach', 'finger0', 'finger1', 'finger2', 'finger3', 'thumb', 'speed']) this.set(k, '–');
       this.set('confidence', r.confidence === null ? '–' : f2(r.confidence));
       return;
     }
@@ -283,6 +285,7 @@ export class TuningPanel {
     this.set('pinchRatio', `${f2(f.pinchRatio)} · ${where}`);
     this.set('indexReach', `${f2(f.indexReach)}${f.indexReach < c.pinchMinIndexReach ? ' · blocks new pinch' : ''}`);
     f.ratios.forEach((ratio, i) => this.set(`finger${i}`, `${f2(ratio)} · ${f.fingers[i]}`));
+    this.set('thumb', `${f2(f.thumbGap)} · ${f.thumbOut ? 'raised' : 'tucked'}`);
     this.set('confidence', `${f2(r.confidence)}${gated ? ' · below threshold, ignored' : ''}`);
     this.set('speed', `${f2(r.speed)} palms/s${r.speed > c.flickSpeed ? ' · flick' : ''}`);
   }

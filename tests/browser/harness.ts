@@ -13,7 +13,7 @@
 // Limit: the fake camera shows no hand, so these checks cannot validate
 // real-hand recognition or gesture thresholds.
 
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium, type BrowserContext, type Page, type Worker } from 'playwright';
@@ -29,22 +29,46 @@ export interface Harness {
   readonly externalRequests: string[];
   /** Page errors and CSP violations from console pages. */
   readonly pageErrors: string[];
-  openConsole(query?: string, opts?: { reducedMotion?: boolean }): Promise<Page>;
+  /** Opens the console and waits until the camera/tracker start-up has settled (unless waitFor is 'none'). */
+  openConsole(query?: string, opts?: { reducedMotion?: boolean; waitFor?: 'ready' | 'none' }): Promise<Page>;
   /** Opens a disposable data: URL tab with the given title in the test window. */
   addTab(title: string, body?: string): Promise<Page>;
   close(): Promise<void>;
 }
 
-export async function launch(viewport = { width: 1280, height: 800 }): Promise<Harness> {
+export interface LaunchOptions {
+  /**
+   * - 'fake' (default): Chromium's synthetic test pattern, permission granted.
+   * - { photo }: a real JPEG shown as a still camera frame (MJPEG file capture).
+   * - 'denied': a fake camera exists, but permission prompts are auto-denied.
+   * - 'missing': no camera device at all.
+   */
+  readonly camera?: 'fake' | 'denied' | 'missing' | { readonly photo: string };
+  /** Let real tab audio play (Playwright mutes it by default). */
+  readonly unmuteAudio?: boolean;
+}
+
+export async function launch(viewport = { width: 1280, height: 800 }, opts: LaunchOptions = {}): Promise<Harness> {
   if (!existsSync(join(DIST, 'manifest.json'))) throw new Error('dist/ is missing: run "npm run build" first (npm run test:browser does this).');
   const root = mkdtempSync(join(tmpdir(), 'spellcaster-browser-'));
   const profile = join(root, 'profile');
   const home = join(root, 'home');
+  const camera = opts.camera ?? 'fake';
+  const cameraArgs: string[] = [];
+  if (camera === 'fake') cameraArgs.push('--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream');
+  else if (camera === 'denied') cameraArgs.push('--use-fake-device-for-media-stream', '--deny-permission-prompts');
+  else if (camera === 'missing') cameraArgs.push('--use-fake-ui-for-media-stream'); // no device in headless
+  else {
+    // Chromium reads an MJPEG file as the camera. A single baseline JPEG is a
+    // one-frame MJPEG stream, repeated as a still image.
+    const mjpeg = join(root, 'camera.mjpeg');
+    copyFileSync(camera.photo, mjpeg);
+    cameraArgs.push('--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${mjpeg}`);
+  }
   const args = [
     `--disable-extensions-except=${DIST}`,
     `--load-extension=${DIST}`,
-    '--use-fake-device-for-media-stream',
-    '--use-fake-ui-for-media-stream',
+    ...cameraArgs,
     '--autoplay-policy=no-user-gesture-required',
     '--no-first-run',
     '--no-default-browser-check',
@@ -57,6 +81,7 @@ export async function launch(viewport = { width: 1280, height: 800 }): Promise<H
       channel: 'chromium',
       headless: true,
       viewport,
+      ...(opts.unmuteAudio ? { ignoreDefaultArgs: ['--mute-audio'] } : {}),
       env: { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, '.config'), XDG_CACHE_HOME: join(home, '.cache') },
       args,
     });
@@ -86,16 +111,25 @@ export async function launch(viewport = { width: 1280, height: 800 }): Promise<H
     windowId,
     externalRequests,
     pageErrors,
-    async openConsole(query = '', opts = {}) {
+    async openConsole(query = '', o = {}) {
       const page = await ctx.newPage();
-      if (opts.reducedMotion) await page.emulateMedia({ reducedMotion: 'reduce' });
+      if (o.reducedMotion) await page.emulateMedia({ reducedMotion: 'reduce' });
       page.on('pageerror', (e) => pageErrors.push(`pageerror: ${e.message}`));
       page.on('console', (m) => {
         if (/Content Security Policy|Refused to/i.test(m.text())) pageErrors.push(`csp: ${m.text()}`);
       });
       await page.goto(`chrome-extension://${extId}/console.html?window=${windowId}${query}`);
       await page.bringToFront();
-      await page.waitForFunction(() => document.getElementById('gesture')?.textContent === 'Raise one hand', null, { timeout: 60_000 });
+      if (o.waitFor !== 'none') {
+        await page.waitForFunction(
+          () => {
+            const g = document.getElementById('gesture')?.textContent ?? '';
+            return g !== '' && !g.startsWith('Starting') && !g.startsWith('Waking') && !g.startsWith('Summoning');
+          },
+          null,
+          { timeout: 60_000 },
+        );
+      }
       return page;
     },
     async addTab(title, body = 'x') {

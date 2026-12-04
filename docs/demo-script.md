@@ -36,7 +36,7 @@ reliably on your camera.
 | 0:40–0:55 | Point at the bottom line, then the pinned and audible tabs in the tab bar | "Video never leaves this device. It's all on-device, with no network permissions. Pinned tabs and tabs playing sound never get a ghost." |
 | 0:55–1:20 | **Point** (beam and reticle), **pinch** a ghost, **flick**. Score goes up | "Point to aim, pinch to grab, flick to banish. Older tabs give more ectoplasm." |
 | 1:20–1:40 | Pinch another ghost, drag it to the jar, release. Show the bookmark folder | "Drop it in the jar and it's bookmarked into Spellcaster Jar before it closes." |
-| 1:40–1:55 | **Fist** held for about 0.6 s. A tab comes back and the score drops | "A fist undoes the last banish or jar, using Chrome's own session restore." |
+| 1:40–1:55 | **Fist** (thumb tucked over the fingers) held for about 0.6 s. A tab comes back and the score drops | "A fist undoes the last banish or jar, using Chrome's own session restore." |
 | 1:55–2:10 | **Open palm** held for 1 s (paused), then again (resumed) | "An open palm pauses tracking." |
 | 2:10–2:25 | Mouse: click a ghost, press **Banish**, press Ctrl+Z | "Everything also works with the mouse and keyboard, including when the camera is blocked." |
 | 2:25–2:40 | Press **End** to show the summary | "End stops the camera and shows tabs cleared, the oldest one and the ectoplasm total." |

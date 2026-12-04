@@ -51,7 +51,7 @@ Use one hand, held up in front of the camera.
 | **Flick** | Release the pinch while moving faster than 1.2 palm-widths per second | **Banish**: closes the tab. |
 | **Drop in jar** | Release the pinch over the jar (bottom right) | **Jar**: bookmarks the tab into a folder called *Spellcaster Jar* (created if missing), then closes it. |
 | **Slow release** | Release anywhere else, slowly | Nothing. The ghost floats back. |
-| **Fist** | Hold for 0.6 s | **Undo** the last banish or jar. The tab comes back through `chrome.sessions.restore`, and a jarred bookmark is removed. |
+| **Fist** | Hold for 0.6 s, with the thumb tucked over the fingers (a thumbs-up doesn't count) | **Undo** the last banish or jar. The tab comes back through `chrome.sessions.restore`, and a jarred bookmark is removed. |
 | **Open palm** | Hold for 1 s | Pause or resume tracking. |
 
 **Pointing tip:** hold your index finger *up*, roughly flat to the camera's
@@ -321,12 +321,25 @@ npm run test:browser      # builds dist/, then runs tests/browser/*.e2e.ts
   - with the tuning panel open at 1366×768, 1280×720 and 1024×600: no ghost
     under the panel or the jar, every ghost clickable, no HUD button covered,
     and no drift under reduced motion
+  - **Real hand photos** (`real-photos.e2e.ts`): five official MediaPipe test
+    photos, used as a still camera image, run through the bundled
+    HandLandmarker. They show point, fist (held, it undoes once), open palm
+    (held, it pauses once), and that thumbs-up and victory trigger nothing.
+    Results and limits are in
+    [docs/real-hand-validation.md](docs/real-hand-validation.md).
+  - **Camera missing and camera denied** (`fallback.e2e.ts`): the right help
+    message, then click-to-Banish, Ctrl+Z, drag to jar, the Undo button and
+    End all work by mouse.
+  - **Audible tabs**, with real (unmuted) tab audio: no ghost, and the close
+    is refused. The test reports itself as skipped on a machine with no audio
+    output.
 - **Not covered:**
-  - **Real-hand recognition and gesture thresholds.** The fake camera never
-    shows a hand, so the tuning panel's live readout is only checked in its
-    "no hand" state.
-  - **Audible tabs.** Headless Chromium mutes audio, so the audible-tab
-    protection usually isn't exercised. The run prints a warning when it isn't.
+  - **Live webcams and moving hands.** A still photo can't flick, drag or
+    pinch-and-release.
+  - **Pinch from a real hand.** No licence-traceable real pinch photo was
+    found.
+  - **Other hands and lighting.** The thresholds have been checked on five
+    real photos only.
 - **Bounded.** Tests time out after 60 s, setup after 120 s and polls after 5 s.
 
 ## Known limitations
@@ -335,9 +348,15 @@ npm run test:browser      # builds dist/, then runs tests/browser/*.e2e.ts
   publishes only one HandLandmarker bundle for the Tasks API
   (`hand_landmarker.task`, 7.8 MB). That is the file bundled here. A lite
   bundle could be swapped in later without code changes.
-- **Gesture thresholds** follow the brief exactly. They were checked against
-  synthetic hands and in a headless browser with a fake camera, not yet against
-  many real hands and lighting conditions. Use the tuning panel (above).
+- **Gesture thresholds** follow the brief exactly. Testing so far:
+  synthetic hands, plus five real still photos (point, fist, palm, thumbs-up,
+  victory) through the real model. They have **not** been tested on a live
+  webcam, on moving hands, or on a real pinch. Use the tuning panel (above).
+- **Thumbs-up vs fist.** A fist only counts when the thumb is tucked: its tip
+  must be within `thumbOutGap` (0.5 palm sizes) of a finger joint. That stops
+  a thumbs-up from undoing. It was checked on only 5 real photos. A fist with
+  the thumb sticking out sideways might not register; lower "Thumb raised…"
+  in the tuning panel if real fists don't undo.
 - **Favicons.** Most sites' favicons are remote, so those ghosts show a sigil.
   Adding the `favicon` permission to the manifest would let the background
   serve Chrome's cached favicons from the extension origin, still with no

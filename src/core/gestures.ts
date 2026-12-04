@@ -23,6 +23,8 @@ export const INDEX_MCP = 5;
 export const INDEX_PIP = 6;
 export const INDEX_TIP = 8;
 export const MIDDLE_MCP = 9;
+/** Index MCP: landmarks 5–20 are the four fingers' joints. */
+const FIRST_FINGER_JOINT = 5;
 
 /** [pip, tip] for index, middle, ring, pinky. */
 const FINGERS: ReadonlyArray<readonly [number, number]> = [
@@ -44,6 +46,10 @@ export interface HandFeatures {
   readonly fingers: readonly [FingerState, FingerState, FingerState, FingerState];
   /** d(wrist, tip) / d(wrist, pip) for index, middle, ring, pinky (NaN if the pip sits on the wrist). */
   readonly ratios: readonly [number, number, number, number];
+  /** Thumb tip to the nearest finger joint (landmarks 5–20), in palm sizes. */
+  readonly thumbGap: number;
+  /** True when thumbGap is above cfg.thumbOutGap (thumb stands clear of the fingers). */
+  readonly thumbOut: boolean;
 }
 
 export interface Classification {
@@ -88,12 +94,17 @@ export function handFeatures(input: unknown, cfg: GestureThresholds = DEFAULT_TH
   if (!(palm > MIN_PALM_SIZE)) return null;
   const ratios = FINGERS.map(([pip, tip]) => fingerRatio(lm, pip, tip)) as unknown as HandFeatures['ratios'];
   const fingers = ratios.map((r) => fingerState(r, cfg)) as unknown as HandFeatures['fingers'];
+  let nearest = Number.POSITIVE_INFINITY;
+  for (let i = FIRST_FINGER_JOINT; i < LANDMARK_COUNT; i++) nearest = Math.min(nearest, dist(at(lm, THUMB_TIP), at(lm, i)));
+  const thumbGap = nearest / palm;
   return {
     palm,
     pinchRatio: dist(at(lm, THUMB_TIP), at(lm, INDEX_TIP)) / palm,
     indexReach: dist(at(lm, WRIST), at(lm, INDEX_TIP)) / palm,
     fingers,
     ratios,
+    thumbGap,
+    thumbOut: thumbGap > cfg.thumbOutGap,
   };
 }
 
@@ -101,7 +112,8 @@ export function poseFromFeatures(f: HandFeatures, pinched: boolean, cfg: Gesture
   if (pinched) return 'pinch';
   const [index, middle, ring, pinky] = f.fingers;
   const others = [middle, ring, pinky];
-  if (index === 'curled' && others.every((s) => s === 'curled')) return 'fist';
+  // A raised thumb (thumbs-up) is not a fist: a fist held 0.6 s undoes.
+  if (index === 'curled' && others.every((s) => s === 'curled')) return f.thumbOut ? 'none' : 'fist';
   if (index === 'extended' && others.every((s) => s === 'extended') && f.pinchRatio > cfg.palmMinPinchRatio) return 'palm';
   if (index === 'extended' && others.every((s) => s === 'curled')) return 'point';
   return 'none';

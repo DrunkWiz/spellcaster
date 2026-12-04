@@ -29,5 +29,12 @@ System fonts only (`system-ui`, Georgia). No web fonts are bundled or downloaded
   Spellcaster disables MediaPipe's built-in usage-metrics upload (see
   README, *Privacy*).
 
+## Test fixtures (not shipped)
+`tests/fixtures/mediapipe/` holds five official MediaPipe test photos of real
+hands and MediaPipe's expected landmark files for four of them, © Google LLC /
+The MediaPipe Authors, Apache License 2.0. Sources and SHA-256 hashes are in
+`tests/fixtures/mediapipe/SOURCES.md`. They are used only by tests and are
+never copied into `dist/`.
+
 ## Development tools (not shipped)
 TypeScript, Vite, Vitest, fast-check (MIT), `@types/chrome` (MIT).

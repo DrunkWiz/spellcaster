@@ -27,7 +27,7 @@ cleaner, built for Kiroween 2026 (Costume Contest). The haunted look has to
 | Release over the jar | Jar: bookmark into "Spellcaster Jar" (created if missing), then close |
 | Release while moving > 1.2 palm sizes/s over the last 150 ms | Banish: close the tab |
 | Slow release elsewhere | Nothing |
-| Fist held 0.6 s | Undo the last banish or jar (`chrome.sessions.restore`) |
+| Fist held 0.6 s (thumb tucked; a thumbs-up is not a fist) | Undo the last banish or jar (`chrome.sessions.restore`) |
 | Open palm held 1 s | Pause or resume tracking |
 
 - Distances are normalised by palm size (wrist to middle MCP).

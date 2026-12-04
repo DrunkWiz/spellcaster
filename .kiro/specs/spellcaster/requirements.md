@@ -236,6 +236,22 @@ my own hand, because the defaults were only checked against synthetic hands.
    describe MediaPipe's detection, presence and tracking thresholds
    accurately.
 
+## Requirement 15: Webcam-free validation
+
+1. Real-hand tests SHALL use only genuine photos and expected landmarks with
+   traceable licences and recorded hashes. They SHALL NOT present synthetic
+   landmarks as real footage.
+2. Real samples SHALL be run through the bundled HandLandmarker and the app's
+   classifier and state machine. Any simulated time, motion or transform
+   SHALL be labelled.
+3. A raised thumb (thumbs-up) SHALL NOT be classified as a fist. The
+   distinction SHALL be invariant to translation, scale and mirroring.
+4. Camera missing and camera denied SHALL be tested with the full mouse
+   fallback. Audible-tab protection SHALL be tested with real tab audio where
+   available, or reported as skipped.
+5. A report SHALL list measured results and everything not validated, and
+   SHALL NOT count a blank fake camera or still photos as webcam validation.
+
 ## Known deviation
 
 The brief asks for the *lite* hand model. MediaPipe only publishes one
