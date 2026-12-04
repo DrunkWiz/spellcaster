@@ -7,3 +7,4 @@ dist/
 public/mediapipe/wasm/
 # Never ignore .kiro: specs, steering and hooks are part of the project.
 !.kiro/
+release/

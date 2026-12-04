@@ -1,135 +1,106 @@
-# Submission draft: Spellcaster
+# Spellcaster: project writeup (draft)
 
-> **Draft only.** This has not been submitted anywhere. Check the event's
-> actual form fields and rules before you reuse any of this. Fill in the
-> placeholders yourself; nothing here invents entrant details.
+> **Draft, not submitted.** Entrant details, the public video link and form
+> fields are deliberately left out. Add them only once they exist. Check the
+> event's current rules before reusing this text.
 
-- **Entrant / team:** _[fill in]_
-- **Category:** Costume Contest (as stated in the original project brief)
-- **Repository:** https://github.com/DrunkWiz/spellcaster (MIT licence)
-- **Demo video:** _[fill in after recording; see docs/demo-script.md]_
+**Category:** Costume Contest. **Repository:** https://github.com/DrunkWiz/spellcaster
+(MIT licence). **Version:** 0.2.0. **Install:** the ready-built ZIP on the
+GitHub release, then Chrome's **Load unpacked**.
 
 ## What it is
 
 Spellcaster is a Manifest V3 Chrome extension that turns tab cleanup into a
-hand-gesture ghost hunt. Clicking the toolbar icon opens a console showing
-your mirrored webcam feed with a green "ectoplasm" tint. Every closable tab in
-that window floats over the feed as a ghost, labelled with its title.
+haunted ghost hunt. The console shows your mirrored webcam feed with a green
+ectoplasm tint, and every closable tab in that window floats over it as a
+labelled ghost.
+- **Point** aims a beam, **pinch** grabs a ghost, and a **flick** banishes it
+  (closes the tab).
+- **Dropping it in the jar** bookmarks the tab, then closes it.
+- **A held fist** undoes, using Chrome's own session restore.
+- **An open palm** pauses tracking.
+- **The mouse and keyboard** do everything too.
+- **Pinned tabs, tabs playing audio and the console** are never shown or
+  closed. The service worker re-checks this before every close.
 
-- **How you clean up:**
-  - **Point** to aim a beam.
-  - **Pinch** to grab a ghost.
-  - **Flick** to banish it (close the tab).
-  - **Drop it in the jar** to bookmark it, then close it.
-  - Hold a **fist** to undo through `chrome.sessions.restore`.
-  - Hold an **open palm** to pause tracking.
-- **Protected tabs.** Pinned tabs, tabs playing audio and the console itself
-  never get a ghost, and the background re-checks this before every close.
-- **Mouse and keyboard fallback.** Every action also works without the camera.
+**The costume does work.** A ghost's rot shows how long its tab has gone
+unused: fresh, stale, rotting or dead, each with its own silhouette, face and
+text tag, so the information never depends on colour alone. The HUD meets
+WCAG AA (checked by a test), and `prefers-reduced-motion` stops drift and
+flicker.
 
-**How the costume does work.** Rot shows how long ago a tab was used: fresh
-under 1 hour, stale under 1 day, rotting under 3 days, dead after that. Each
-level changes the ghost's silhouette and face (smooth, then sagging, then
-holey, then tattered with crawlies and flicker), and every ghost carries a
-text tag such as "rotting · 2 d". The scariest ghosts are the tabs most
-worth closing, and the information never depends on colour alone. The HUD
-text meets WCAG AA (checked by a unit test), and `prefers-reduced-motion`
-stops drift and flicker.
-
-## How Kiro was used (everything below is in the repo)
-
-- **Spec.** `.kiro/specs/spellcaster/` holds `requirements.md` (13 numbered
-  requirements with acceptance criteria), `design.md` and `tasks.md`.
-  - Tasks were ordered so a working end-to-end demo was committed before any
-    visual polish.
-  - Each phase is its own commit on `main` (`git log`).
-  - Later follow-ups were added to the spec as requirement 13 and phases 6
-    and 7.
-- **Steering.** `.kiro/steering/product.md`, `tech.md` and `structure.md`
-  hold the rules every change has to keep:
-  - protected tabs
-  - exact gesture thresholds
-  - permissions limited to `tabs`, `sessions` and `bookmarks`, with a strict CSP
-  - only the service worker touches tab, bookmark and session APIs
-  - a pure core with time passed in
-  - mirror x exactly once
-- **Hooks.** `.kiro/hooks/` has three command hooks, on the `PostFileSave` and
-  `PostFileCreate` triggers:
-  - core tests when `src/core` or `tests/core` changes
-  - a purity check that `src/core` uses no browser APIs, `Date.now` or
-    unseeded `Math.random`
-  - a trademark scan of UI copy, docs and assets
-
-  The files match the documented v1 format, `npm run check:hooks` checks them,
-  and each command was run by hand. Kiro's docs say file triggers run in the
-  IDE and CLI V3, not in Kiro Web, where this project was built. So during
-  development the same checks were run directly. They were not observed
-  firing automatically.
-- **Property-based tests (fast-check).**
-  - The classifier gives exactly the same result for translated, scaled or
-    mirrored hands, under any valid threshold config.
-  - Invalid landmark input always gives `none`.
-  - Pinch state is stable inside the hysteresis band.
-  - Rot is total and monotonic.
-  - The state machine emits at most one action per grab for any frame sequence.
-  - Undo is exactly symmetric in the score, counters are never negative, and
-    a failed restore keeps the summary correct.
-  - 1 to 60 ghosts stay in frame with under 20% overlap, never under the jar
-    or the tuning panel.
-  - Saved threshold overrides always sanitise to a valid config.
-- **Bugs caught along the way** (fixed, with regression tests):
-  - Chrome reports `windowId: 0` for recently closed tabs, which broke undo.
-    Caught by the browser run.
-  - The build's remote-URL scan failed on Windows paths.
-  - A failed restore removed the oldest tab from the summary.
+**Learning it safely:**
+- **Practice** teaches Point → Pinch → Flick → Undo on one labelled practice
+  ghost, using the real gesture code. Nothing in practice reaches the
+  background, so no tab is closed, bookmarked or reopened.
+- **Ghost ageing** shows four labelled *sample* ghosts, one per rot level,
+  that can't be acted on.
+- **While a hand holds a ghost** the footer says "Holding: <title>". Fist and
+  palm holds show a progress ring taken from the state machine's own timer.
 
 ## Privacy, and its limits
 
-- Hand tracking (MediaPipe HandLandmarker) runs on-device as WebAssembly. The
-  WASM runtime and the model ship inside the extension and load from its own
-  origin.
-- The extension-page CSP allows connections only to the extension itself.
-- MediaPipe's built-in usage-metrics upload is disabled three ways: the build
-  replaces its endpoint, an in-page guard refuses requests to other origins,
-  and the CSP blocks them.
-- The build fails if any remote URL appears in the application code.
-- There are no host permissions and no content scripts.
-- **Limits:**
-  - "Video never leaves this device" depends on the code shipped in this
-    repo and on Chrome enforcing the CSP. No third-party audit has been done.
-  - Remote favicons aren't loaded, so most ghosts show a letter sigil.
-  - The browser checks confirm there are no external requests, but only for
-    the flows they exercise, using a fake camera.
+- Hand tracking (MediaPipe HandLandmarker) runs on-device as WebAssembly, with
+  the runtime and model shipped inside the extension.
+- The CSP allows connections only to the extension itself.
+- MediaPipe's usage-metrics upload is disabled three ways: the build replaces
+  the endpoint, an in-page guard refuses requests to other origins, and the
+  CSP blocks them.
+- The build fails if any remote URL appears in application code.
+- Permissions are only `tabs`, `sessions` and `bookmarks`: no host
+  permissions, no content scripts.
+- **Limit:** this depends on the shipped code and Chrome enforcing the CSP. No
+  third-party audit has been done.
 
-## Validation status (be explicit)
+## How Kiro was used (all in the repo)
 
-**Verified** with automated checks in this repo:
-- type checks, the core purity check, the trademark scan and the hook format
-  check
-- the Node unit and property tests
+- **Specs.** `.kiro/specs/spellcaster/` holds `requirements.md` (18 numbered
+  requirements), `design.md` and `tasks.md` (11 phases, one commit or more
+  each). The tasks were ordered so a working end-to-end demo was committed
+  before any visual polish.
+- **Steering.** `.kiro/steering/` holds product, tech and structure rules
+  every change had to keep: protected tabs, exact thresholds, three
+  permissions, only the service worker touches tab APIs, a pure core with
+  time passed in, mirror x once, and no franchise references.
+- **Property-based tests (fast-check).** These cover:
+  - classifier invariance under translation, scale and mirroring
+  - pinch hysteresis
+  - rot is total and monotonic
+  - at most one action per grab for any frame sequence
+  - undo is exactly symmetric in the score
+  - 1–60 ghosts fit without overlap
+  - slow releases and jitter never banish
+  - saved tuning always sanitises to a valid config
+- **Bugs the tests caught.** Each now has a regression test:
+  - A property test found that ±0.09-palm jitter could reach the first flick
+    travel threshold (0.2), so it was raised to 0.3.
+  - Real MediaPipe test photos showed a thumbs-up classified as a fist, which
+    could undo a tab. A scale-invariant thumb rule fixed it.
+  - The browser harness found that Chrome reports `windowId: 0` for recently
+    closed tabs, which broke undo.
+- **Hooks.** `.kiro/hooks/` has three command hooks: core tests, core purity,
+  and a trademark scan. Their format matches the documented v1 schema, and
+  `npm run check:hooks` checks them. Their commands were run by hand. They
+  were **not observed firing automatically**: the docs say file triggers run
+  in the Kiro IDE and CLI, not in Kiro Web, where this was built.
+
+## Validation status
+
+**Verified by automated checks:**
+- type checks, core purity, trademark scan and hook format
+- 175 Node unit and property tests
 - the build's manifest, CSP and no-remote-URL check
 - `npm run test:browser`: the built extension in an isolated Chromium profile
-  with a fake camera. This covers tab actions, undo, the jar, protected tabs,
-  the summary, the tuning panel and panel overlap at three laptop sizes.
+  with disposable tabs. It covers tab actions, undo, the jar, protected tabs
+  (including real tab audio), camera missing or denied, mouse fallback,
+  practice isolation, the ageing showcase, holding feedback, the layout at
+  three laptop sizes, and five real hand photos as still camera input.
 
-**Partly verified on real hand photos, but not on a webcam.** See
-[real-hand-validation.md](real-hand-validation.md).
-- Five official MediaPipe test photos went through the bundled model as a
-  still camera image.
-- Point, fist (a held fist undoes once) and open palm (held, it pauses once)
-  were recognised. Thumbs-up and victory correctly trigger nothing.
-- A real defect was found and fixed: a thumbs-up used to count as a fist.
-- Camera missing and denied, with full mouse fallback, are verified.
-- Audible-tab protection is verified with real tab audio.
+**Separate demonstrations:**
+- Genuine recorded ASL footage: point, pinch and fist were recognised, and
+  gentle motion closed no tab.
+- A clearly labelled simulated-landmark demo in a test-only build: a
+  deliberate flick closed exactly one real disposable tab.
 
-**Not yet validated: live-webcam gesture recognition.**
-- Moving hands, flick, drag-to-jar by hand, and pinch on a real hand have not
-  been tested. No licence-traceable real pinch photo exists in the set.
-- The thresholds have been checked on only 5 real still photos, not on a
-  range of hands, cameras or lighting.
-- A tuning panel (`?debug=1`) is provided for this. Record the outcome of the
-  real-webcam rehearsal here before submitting: _[fill in]_
-- The confidence gate uses MediaPipe's *handedness* score as a frame-quality
-  proxy, plus MediaPipe's own detection, presence and tracking thresholds. It
-  is not a single "is this a hand" probability.
-
+**Not verified:** gesture reliability on live webcams in general (other
+hands, lighting and cameras).

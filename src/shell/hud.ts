@@ -38,6 +38,8 @@ export interface HudHandlers {
   onPracticeEnter(): void;
   onPracticeRestart(): void;
   onPracticeExit(): void;
+  /** Toggle the ghost ageing showcase (inside practice). */
+  onAgeing(): void;
 }
 
 export class Hud {
@@ -72,6 +74,11 @@ export class Hud {
     el('btn-practice').addEventListener('click', () => (this.practicing ? h.onPracticeExit() : h.onPracticeEnter()));
     el('btn-practice-restart').addEventListener('click', h.onPracticeRestart);
     el('btn-practice-exit').addEventListener('click', h.onPracticeExit);
+    el('btn-ageing').addEventListener('click', h.onAgeing);
+    el('btn-spellbook-ageing').addEventListener('click', () => {
+      (document.getElementById('spellbook') as HTMLDetailsElement).open = false;
+      h.onAgeing();
+    });
     el('btn-retry').addEventListener('click', h.onRetryCamera);
     el('btn-camera').addEventListener('click', h.onRetryCamera);
     el('btn-dismiss').addEventListener('click', () => {
@@ -164,6 +171,15 @@ export class Hud {
     this.set(el('practice-step-title'), v.title);
     this.set(el('practice-instruction'), v.instruction);
     this.set(el('practice-note'), note);
+  }
+
+  setAgeing(on: boolean): void {
+    el('ageing').hidden = !on;
+    el('practice-lesson').hidden = on;
+    const b = el<HTMLButtonElement>('btn-ageing');
+    b.setAttribute('aria-pressed', String(on));
+    this.set(b, on ? 'Back to lesson' : 'Ghost ageing');
+    el<HTMLButtonElement>('btn-practice-restart').hidden = on;
   }
 
   get practiceBarVisible(): boolean {

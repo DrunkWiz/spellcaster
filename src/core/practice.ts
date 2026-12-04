@@ -2,6 +2,8 @@
 // Pure and self-contained. It never sees real tabs, the real score or history;
 // the shell routes every practice action here instead of to the background.
 
+import { ROT_ORDER, ROT_THRESHOLDS, type RotLevel } from './rot';
+
 export const PRACTICE_GHOST_ID = 'practice:ghost';
 export const PRACTICE_GHOST_TITLE = 'Practice ghost';
 export const PRACTICE_GHOST_TAG = 'practice · not a real tab';
@@ -121,4 +123,42 @@ export function practiceView(s: PracticeState, camera: boolean): PracticeView {
       return { number: total, total, title: 'Complete', instruction };
     }
   }
+}
+
+// ---------- Ghost ageing showcase ----------
+// Four SAMPLE ghosts, one per rot level, labelled from the real rot
+// thresholds. They carry a level, not a fabricated date, and are never
+// actionable (no select, banish, jar or undo).
+
+
+export const AGEING_ID_PREFIX = 'sample:';
+
+export interface AgeingSample {
+  readonly id: string;
+  readonly rot: RotLevel;
+  readonly title: string;
+  /** e.g. "sample · under 1 h" */
+  readonly tag: string;
+  readonly range: string;
+}
+
+const HOUR = 3_600_000;
+const hours = (ms: number) => ms / HOUR;
+const span = (ms: number) => (hours(ms) < 24 ? `${hours(ms)} h` : `${hours(ms) / 24} ${hours(ms) / 24 === 1 ? 'day' : 'days'}`);
+
+/** Age ranges come straight from ROT_THRESHOLDS, so the labels can't drift from the real rule. */
+export function ageingSamples(): AgeingSample[] {
+  const ranges: Record<RotLevel, string> = {
+    fresh: `under ${span(ROT_THRESHOLDS.stale)}`,
+    stale: `${span(ROT_THRESHOLDS.stale)} to ${span(ROT_THRESHOLDS.rotting)}`,
+    rotting: `${span(ROT_THRESHOLDS.rotting)} to ${span(ROT_THRESHOLDS.dead)}`,
+    dead: `${span(ROT_THRESHOLDS.dead)} or more`,
+  };
+  return ROT_ORDER.map((rot) => ({
+    id: `${AGEING_ID_PREFIX}${rot}`,
+    rot,
+    title: `Sample: ${rot}`,
+    tag: `sample · ${ranges[rot]}`,
+    range: ranges[rot],
+  }));
 }

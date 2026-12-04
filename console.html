@@ -55,7 +55,7 @@
       </table>
       <p class="hint">Mouse: click a ghost, drag it to the jar, or use the buttons. Keys: <kbd>←</kbd><kbd>→</kbd> select, <kbd>Del</kbd> banishes, <kbd>J</kbd> jars, <kbd>Ctrl Z</kbd> undoes.</p>
       <p class="hint">Point with your index finger up, in the camera's plane, not aimed at the lens.</p>
-      <div class="buttons"><button id="btn-tuning" type="button" aria-pressed="false">Tuning panel</button></div>
+      <div class="buttons"><button id="btn-spellbook-ageing" type="button" title="Practice: see the four rot levels on sample ghosts">Ghost ageing</button><button id="btn-tuning" type="button" aria-pressed="false">Tuning panel</button></div>
       </div>
       </details>
     </header>
@@ -85,10 +85,19 @@
     <section id="practice-bar" class="hud panel practice-bar" hidden aria-labelledby="practice-label">
       <div class="panel-text">
         <p id="practice-label" class="practice-label"><span class="practice-chip">Practice</span> Real tabs are safe: nothing here closes, bookmarks or reopens a tab.</p>
-        <p class="practice-step"><span id="practice-step-num" class="practice-step-num"></span> <strong id="practice-step-title"></strong> <span id="practice-instruction"></span></p>
-        <p id="practice-note" class="hint" aria-live="polite"></p>
+        <div id="practice-lesson">
+          <p class="practice-step"><span id="practice-step-num" class="practice-step-num"></span> <strong id="practice-step-title" class="practice-step-title"></strong></p>
+          <p id="practice-instruction" class="practice-instruction"></p>
+          <p id="practice-note" class="hint" aria-live="polite"></p>
+        </div>
+        <div id="ageing" hidden>
+          <p class="practice-step"><span class="practice-step-num">Sample data, not your tabs</span> <strong class="practice-step-title">Ghost ageing</strong></p>
+          <p class="practice-instruction">The longer a tab goes unused, the more its ghost rots: fresh, stale, rotting, dead.</p>
+          <p class="hint">It's a cue for what to review. Old doesn't automatically mean unwanted. These four samples can't be selected, closed or jarred.</p>
+        </div>
       </div>
       <div class="buttons">
+        <button id="btn-ageing" type="button" aria-pressed="false" title="Show the four rot levels on sample ghosts">Ghost ageing</button>
         <button id="btn-practice-restart" type="button">Restart</button>
         <button id="btn-practice-exit" type="button" class="primary">Exit practice</button>
       </div>

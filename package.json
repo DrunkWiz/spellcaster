@@ -1,6 +1,6 @@
 {
   "name": "spellcaster",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "A gesture-controlled, haunted tab cleaner for Chrome. Video never leaves this device.",
   "license": "MIT",
@@ -20,7 +20,8 @@
     "icons": "node scripts/make-icons.mjs",
     "test:browser": "npm run build && vitest run --config vitest.browser.config.ts",
     "browser:install": "playwright install chromium",
-    "check:hooks": "node scripts/check-hooks.mjs"
+    "check:hooks": "node scripts/check-hooks.mjs",
+    "package": "npm run build && node scripts/package-zip.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.2.3"

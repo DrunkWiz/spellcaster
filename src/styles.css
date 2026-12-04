@@ -425,11 +425,37 @@ dialog h2,
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+.practice-label {
+  font-size: 12px;
+  color: var(--muted);
+}
 .practice-step {
-  margin: var(--s1) 0 0;
+  margin: var(--s2) 0 0;
+  display: flex;
+  flex-direction: column;
 }
 .practice-step-num {
+  font-size: 12px;
   color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.practice-step-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.practice-instruction {
+  margin: 2px 0 0;
+  font-size: 15px;
+  color: var(--ink);
+}
+#btn-ageing[aria-pressed='true'] {
+  border-color: var(--gold);
+}
+/* While practising, the bar is the guide: hide the footer's general helper. */
+body.practicing .helper:not(.focus-hint) {
+  display: none;
 }
 #practice-note:empty {
   display: none;

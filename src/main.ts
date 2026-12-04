@@ -14,6 +14,7 @@ import {
   type World,
 } from './core/interaction';
 import {
+  ageingSamples,
   initialPractice,
   PRACTICE_GHOST_ID,
   PRACTICE_GHOST_TAG,
@@ -128,6 +129,9 @@ const sound = new Sound();
 let mode: 'live' | 'practice' = 'live';
 let practice = initialPractice();
 let practiceNote = '';
+/** Ghost ageing showcase (inside practice): four sample ghosts, never actionable. */
+let showcase = false;
+const SAMPLES = ageingSamples();
 let focus: Focus = { kind: 'none', text: 'No ghost selected', hint: '', actionTarget: null };
 
 // Gesture thresholds: defaults from core/config.ts, optionally overridden by the tuning panel.
@@ -216,6 +220,7 @@ const hud = new Hud({
   onPracticeEnter: () => enterPractice(),
   onPracticeRestart: () => restartPractice(),
   onPracticeExit: () => exitPractice(),
+  onAgeing: () => toggleAgeing(),
   onContinue: () => {
     ended = false;
     hud.setEnded(false);
@@ -302,10 +307,12 @@ function visibleTabs(): GhostTab[] {
 }
 /** Ghost ids on the field right now: real tabs live, or the practice ghost. */
 function actionableIds(): string[] {
+  if (mode === 'practice' && showcase) return [];
   if (mode === 'practice') return practice.ghost === 'field' ? [PRACTICE_GHOST_ID] : [];
   return visibleTabs().map((t) => String(t.id));
 }
 function isActionable(id: string): boolean {
+  if (mode === 'practice' && showcase) return false;
   if (mode === 'practice') return id === PRACTICE_GHOST_ID && practice.ghost === 'field';
   return tabsById.has(id) && !pending.has(id) && !closedIds.has(id);
 }
@@ -338,7 +345,7 @@ function actionTarget(): string | null {
 function renderPractice(): void {
   const gestures = cameraOn && tracker !== null && !ended;
   hud.setPractice(mode === 'practice' ? practiceView(practice, gestures) : null, practiceNote);
-  hud.setUndoAvailable(mode === 'practice' ? practice.ghost !== 'field' : score.history.length > 0);
+  hud.setUndoAvailable(mode === 'practice' ? !showcase && practice.ghost !== 'field' : score.history.length > 0);
 }
 
 function applyPractice(e: PracticeEvent): void {
@@ -364,6 +371,19 @@ function switchReset(): void {
   updateFocus();
 }
 
+function setShowcase(on: boolean): void {
+  if (showcase === on) return;
+  showcase = on;
+  switchReset(); // nothing carries between the lesson and the showcase
+  hud.setAgeing(on);
+  if (on) hud.announce('Ghost ageing: four sample ghosts, fresh to dead. Not your tabs.');
+  else appearAt.set(PRACTICE_GHOST_ID, performance.now());
+}
+function toggleAgeing(): void {
+  if (mode !== 'practice') enterPractice();
+  setShowcase(!showcase);
+}
+
 function enterPractice(): void {
   if (mode === 'practice') return;
   mode = 'practice';
@@ -376,6 +396,7 @@ function enterPractice(): void {
 }
 function restartPractice(): void {
   if (mode !== 'practice') return;
+  if (showcase) setShowcase(false);
   practice = initialPractice();
   practiceNote = 'Restarted.';
   switchReset();
@@ -385,6 +406,8 @@ function restartPractice(): void {
 /** Exit never touches real tabs/bookmarks/history and never starts the camera. */
 function exitPractice(): void {
   if (mode !== 'practice') return;
+  showcase = false;
+  hud.setAgeing(false);
   mode = 'live';
   practiceNote = '';
   switchReset();
@@ -465,6 +488,7 @@ async function perform(kind: ActionKind, id: string, dir: Point = { x: 0, y: -1 
 }
 
 async function performUndo(input: PracticeInput = 'mouse'): Promise<void> {
+  if (mode === 'practice' && showcase) return; // samples: no actions at all
   if (mode === 'practice') {
     const back = practice.ghost !== 'field';
     applyPractice({ type: 'undo', input });
@@ -664,7 +688,7 @@ function updateHudText(): void {
   hud.setGesture(POSE_NAMES[ix.pose]);
   let status = '';
   if (ix.phase === 'holding') status = ix.releaseSinceMs !== null ? 'Letting go…' : ix.overJar ? 'Let go to jar it' : 'Holding a ghost';
-  else if (ix.needNeutral) status = 'Relax your hand to continue';
+  else if (ix.needNeutral) status = 'Point or relax your fingers to continue';
   else if (ix.poseHold && !ix.poseHold.fired) status = ix.poseHold.pose === 'fist' ? (ix.paused ? '' : 'Hold to undo…') : ix.paused ? 'Hold to resume…' : 'Hold to pause…';
   else if (ix.phase === 'aiming') status = ix.hoverId ? 'Pinch to grab' : 'Aim at a ghost';
   hud.setStatus(status);
@@ -677,7 +701,7 @@ function frame(): void {
   const vp = { w: cssW, h: cssH };
   jar = jarRect(vp);
   const visible = visibleTabs();
-  const fieldIdList = actionableIds();
+  const fieldIdList = mode === 'practice' && showcase ? SAMPLES.map((x) => x.id) : actionableIds();
   // Reserve the real HUD areas so ghosts and labels never sit under them.
   const footerTop = bottomHud.getBoundingClientRect().top;
   const headerBottom = topHud.getBoundingClientRect().bottom + 8;
@@ -749,11 +773,14 @@ function frame(): void {
   const ghosts: GhostView[] = slots.map((s) => {
     live.add(s.id);
     const isPractice = s.id === PRACTICE_GHOST_ID;
-    const tab: GhostTab = isPractice
-      ? { id: -1, title: PRACTICE_GHOST_TITLE, url: '', favIconUrl: null, lastAccessed: null, index: 0 }
-      : (tabsById.get(s.id) as GhostTab);
+    const sample = SAMPLES.find((x) => x.id === s.id) ?? null;
+    const tab: GhostTab =
+      isPractice || sample
+        ? { id: -1, title: sample ? sample.title : PRACTICE_GHOST_TITLE, url: '', favIconUrl: null, lastAccessed: null, index: 0 }
+        : (tabsById.get(s.id) as GhostTab);
     const age = tabAgeMs(tab.lastAccessed, wallNow);
-    const rot = rotLevel(tab.lastAccessed, wallNow);
+    // Samples carry a rot level, not a fabricated date.
+    const rot = sample ? sample.rot : rotLevel(tab.lastAccessed, wallNow);
     // Ease toward the layout slot so ghosts glide when others leave.
     const target = { cx: s.box.x + s.box.w / 2, cy: s.box.y + s.box.w / 2, w: s.box.w };
     let pos = shown.get(s.id);
@@ -774,13 +801,13 @@ function frame(): void {
     return {
       id: s.id,
       label: truncateTitle(tab.title),
-      tag: isPractice ? PRACTICE_GHOST_TAG : Number.isFinite(age) ? `${rot} · ${formatAge(age)}` : `${rot} · age unknown`,
+      tag: sample ? sample.tag : isPractice ? PRACTICE_GHOST_TAG : Number.isFinite(age) ? `${rot} · ${formatAge(age)}` : `${rot} · age unknown`,
       rot,
       cx: heldAt ? heldAt.x : pos.cx,
       cy: heldAt ? heldAt.y : pos.cy,
       w: pos.w,
       favicon: faviconImage(tab.favIconUrl),
-      sigil: isPractice ? 'P' : sigilFor(tab),
+      sigil: sample ? 'S' : isPractice ? 'P' : sigilFor(tab),
       seed: hashString(s.id),
       selected: pointer.selected === s.id,
       hovered: ix.hoverId === s.id,

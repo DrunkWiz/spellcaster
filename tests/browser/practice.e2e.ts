@@ -250,7 +250,7 @@ describe('hold progress and mode-switch safety on a GENUINE fist photo (still im
     await page.click('#btn-practice'); // fist held across the switch
     await page.click('#btn-practice-exit'); // and back again
     await page.click('#btn-pause'); // resume
-    await expect.poll(() => page.textContent('#status')).toBe('Relax your hand to continue');
+    await expect.poll(() => page.textContent('#status')).toBe('Point or relax your fingers to continue');
     await page.waitForTimeout(1500); // > 2× the 0.6 s dwell: a leak would have undone by now
     expect(await countTabs(h, 'Fist B')).toBe(0);
     expect(await page.isHidden('#hold-meter')).toBe(true);

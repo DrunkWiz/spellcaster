@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Spellcaster",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Banish stale tabs with hand gestures in a haunted, camera-driven tab cleaner. Video never leaves this device.",
   "minimum_chrome_version": "121",
   "icons": {

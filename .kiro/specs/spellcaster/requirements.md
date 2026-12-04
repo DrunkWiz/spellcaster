@@ -318,6 +318,17 @@ my own hand, because the defaults were only checked against synthetic hands.
    and SHALL never refill after firing. A pending release MAY show progress.
    The accessible meter SHALL update in coarse steps, not every frame.
 
+## Requirement 19: Ghost ageing showcase and release
+
+1. An opt-in Ghost ageing showcase (from Practice or the Spellbook) SHALL show
+   four sample ghosts, one per rot level, labelled as sample data with ranges
+   derived from ROT_THRESHOLDS, drawn by the existing renderer, with no dates.
+   The samples SHALL NOT be actionable and SHALL send no background messages.
+2. The practice bar SHALL separate the step number, the step title (about
+   18 px) and the instruction (about 15 px), and SHALL hide the footer's
+   general helper while practising.
+3. `npm run package` SHALL build and write `release/Spellcaster-v<version>.zip`.
+
 ## Known deviation
 
 The brief asks for the *lite* hand model. MediaPipe only publishes one

@@ -109,3 +109,19 @@ describe('practice progression', () => {
     expect(practiceView(s, true).instruction).toMatch(/fist/);
   });
 });
+
+describe('ghost ageing samples', () => {
+  it('one sample per rot level, in order, labelled from the real thresholds', async () => {
+    const { ageingSamples } = await import('../../src/core/practice');
+    const { ROT_ORDER, rotForAge, ROT_THRESHOLDS } = await import('../../src/core/rot');
+    const s = ageingSamples();
+    expect(s.map((x) => x.rot)).toEqual(ROT_ORDER);
+    expect(s.map((x) => x.range)).toEqual(['under 1 h', '1 h to 1 day', '1 day to 3 days', '3 days or more']);
+    expect(s.every((x) => x.title.startsWith('Sample:') && x.tag.startsWith('sample ·') && x.id.startsWith('sample:'))).toBe(true);
+    // The ranges agree with the rule they describe.
+    expect(rotForAge(ROT_THRESHOLDS.stale - 1)).toBe('fresh');
+    expect(rotForAge(ROT_THRESHOLDS.rotting - 1)).toBe('stale');
+    expect(rotForAge(ROT_THRESHOLDS.dead - 1)).toBe('rotting');
+    expect(rotForAge(ROT_THRESHOLDS.dead)).toBe('dead');
+  });
+});

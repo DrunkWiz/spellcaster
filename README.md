@@ -18,27 +18,37 @@ Video never leaves this device.
 
 ---
 
-## Install (Load unpacked)
+## Install
 
-You need Node.js 22+ and Chrome 121+ (Chrome 121 added `tab.lastAccessed`).
+### Ready-built release (no Node needed)
+
+1. Download **[Spellcaster-v0.2.0.zip](https://github.com/DrunkWiz/spellcaster/releases/latest/download/Spellcaster-v0.2.0.zip)**
+   from the [latest release](https://github.com/DrunkWiz/spellcaster/releases/latest) and unzip it.
+2. In Chrome 121+, open `chrome://extensions`, turn on **Developer mode**, click
+   **Load unpacked** and choose the unzipped folder (the one containing `manifest.json`).
+3. Pin Spellcaster from the puzzle-piece menu and click its icon. The console
+   opens for that window; clicking again focuses the same console.
+4. Allow the camera when asked, or choose **Use the mouse**. Everything works
+   with the mouse and keyboard too.
+
+New here? Press **Practice** to learn the gestures on a practice ghost, and
+**Ghost ageing** (in Practice or the Spellbook) to see what fresh, stale,
+rotting and dead ghosts look like. Neither touches your real tabs.
+
+### Build from source
+
+You need Node.js 22+.
 
 ```bash
 git clone https://github.com/DrunkWiz/spellcaster.git
 cd spellcaster
 npm ci
-npm run build        # type-checks, builds dist/, verifies the manifest and no remote URLs
+npm run build      # type-checks, builds dist/, verifies the manifest and no remote URLs
+npm run package    # optional: build + release/Spellcaster-v<version>.zip
 ```
 
-1. Open `chrome://extensions` and turn on **Developer mode** (top right).
-2. Click **Load unpacked** and choose the `dist/` folder.
-3. Pin Spellcaster from the puzzle-piece menu, then click its icon. The
-   console opens as a new tab in that window. Clicking again focuses the same
-   console instead of opening another one.
-4. Allow the camera when Chrome asks. If you block it, the console explains
-   how to allow it, and every action still works with the mouse and keyboard.
-
-For development, `npm run dev` rebuilds `dist/` on every change. Press the
-reload button on the extension card afterwards.
+Then **Load unpacked** the `dist/` folder. `npm run dev` rebuilds `dist/` on
+every change (press the reload button on the extension card afterwards).
 
 ## Gestures
 
@@ -105,9 +115,18 @@ single labelled practice ghost. It never starts on its own.
   real tabs. Neither starts the camera if you chose the mouse. A reload always
   starts live.
 - **Switching is safe.** Switching modes or restarting drops any held ghost
-  without acting, and the disarm survives Pause/Resume. Gestures stay disarmed ("Relax your hand to
-  continue") until your hand is open and neutral, so a pinch or fist held
+  without acting, and the disarm survives Pause/Resume. Gestures stay disarmed ("Point or relax your fingers to continue"; an open palm is a command, not neutral) until your hand is open and neutral, so a pinch or fist held
   across the switch can't act in the other mode.
+
+### Ghost ageing showcase
+
+**Ghost ageing** (a button in the practice bar, or in the Spellbook) shows four
+**sample** ghosts side by side: fresh (under 1 h), stale (1 h to 1 day),
+rotting (1 day to 3 days) and dead (3 days or more). They are drawn by the same
+renderer and labelled from the same rot rule as real ghosts, carry no dates,
+and can't be selected, closed, jarred or undone. Ageing is a cue for what to
+review, not a verdict: an old tab isn't automatically unwanted. **Back to
+lesson** returns to the practice ghost; **Exit practice** returns to your tabs.
 
 ## Feedback while you hold
 
