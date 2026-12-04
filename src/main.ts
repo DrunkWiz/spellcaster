@@ -46,6 +46,8 @@ let score = EMPTY_SCORE;
 let ix = initialState();
 let tracker: Tracker | null = null;
 let cameraOn = false;
+/** True while getUserMedia is pending, so the HUD doesn't claim "Camera off" during start-up. */
+let cameraStarting = false;
 let ended = false;
 let undoBusy = false;
 let slots: GhostSlot[] = [];
@@ -316,11 +318,13 @@ function handleEvents(events: readonly InteractionEvent[], flickDir: Point): voi
 // ---------- Camera and tracker ----------
 
 async function startHunt(): Promise<void> {
+  if (cameraStarting) return; // Retry pressed, or permission granted, while a start is in flight.
   ended = false;
   ix = initialState();
   hud.setPaused(false);
   hud.setGesture('Waking the mirror…');
   const trackerP = tracker ? Promise.resolve(tracker) : createTracker(thresholds.minConfidence);
+  cameraStarting = true;
   try {
     await startCamera(video);
     cameraOn = true;
@@ -328,6 +332,8 @@ async function startHunt(): Promise<void> {
   } catch (e) {
     cameraOn = false;
     hud.showCameraHelp(e instanceof CameraError ? e.kind : 'other', e instanceof Error ? e.message : undefined);
+  } finally {
+    cameraStarting = false;
   }
   try {
     tracker = await trackerP;
@@ -346,7 +352,7 @@ function endHunt(): void {
 }
 
 void watchCameraPermission((state) => {
-  if (state === 'granted' && !cameraOn && !ended) void startHunt();
+  if (state === 'granted' && !cameraOn && !cameraStarting && !ended) void startHunt();
 });
 
 // ---------- Frame loop ----------
@@ -391,6 +397,11 @@ let trackerErrors = 0;
 let lastFrameMs = performance.now();
 
 function updateHudText(): void {
+  if (cameraStarting) {
+    hud.setGesture('Waking the mirror…');
+    hud.setStatus('');
+    return;
+  }
   if (!cameraOn) {
     hud.setGesture(ended ? 'Ended' : 'Mouse mode');
     hud.setStatus(ended ? '' : 'Camera off. Click ghosts instead.');

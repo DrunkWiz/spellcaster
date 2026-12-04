@@ -1,0 +1,10 @@
+# Third-party test fixtures are checked byte-for-byte against their official
+# SHA-256 hashes (tests/fixtures/mediapipe/SOURCES.md). Never let Git rewrite
+# their line endings (core.autocrlf), or the hash checks fail on Windows.
+tests/fixtures/mediapipe/*.pbtxt -text
+tests/fixtures/mediapipe/*.md text eol=lf
+tests/fixtures/mediapipe/*.jpg binary
+
+# Binary assets.
+*.png binary
+*.task binary

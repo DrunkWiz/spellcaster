@@ -121,14 +121,28 @@ export async function launch(viewport = { width: 1280, height: 800 }, opts: Laun
       await page.goto(`chrome-extension://${extId}/console.html?window=${windowId}${query}`);
       await page.bringToFront();
       if (o.waitFor !== 'none') {
-        await page.waitForFunction(
-          () => {
-            const g = document.getElementById('gesture')?.textContent ?? '';
-            return g !== '' && !g.startsWith('Starting') && !g.startsWith('Waking') && !g.startsWith('Summoning');
-          },
-          null,
-          { timeout: 60_000 },
-        );
+        if (camera === 'denied' || camera === 'missing') {
+          // Ready = the start attempt failed for real: help panel shown AND mouse mode.
+          await page.waitForFunction(
+            () => !(document.getElementById('camera-help') as HTMLElement).hidden && document.getElementById('gesture')?.textContent === 'Mouse mode',
+            null,
+            { timeout: 60_000 },
+          );
+        } else {
+          // Ready = a live stream is playing AND the tracker has loaded and reported a state.
+          // "Mouse mode" never counts here: in these modes it would mean the camera failed.
+          await page.waitForFunction(
+            () => {
+              const v = document.getElementById('cam') as HTMLVideoElement;
+              const g = document.getElementById('gesture')?.textContent ?? '';
+              const live = v.srcObject instanceof MediaStream && v.videoWidth > 0 && !v.paused;
+              const settled = g !== '' && !/^(Starting|Waking|Summoning|Mouse mode)/.test(g);
+              return live && settled;
+            },
+            null,
+            { timeout: 60_000 },
+          );
+        }
       }
       return page;
     },

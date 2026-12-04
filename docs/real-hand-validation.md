@@ -77,8 +77,14 @@ untested:
   to 0.5.
 - A loose "half" thumbs-up could fall either side.
 
-If real fists stop undoing, watch "Thumb gap to fingers" in the tuning panel
-and lower the slider.
+**Tuning direction.** A fist needs `thumb gap ≤ thumbOutGap`.
+- If a real fist doesn't undo and the panel shows "· raised", **raise** the
+  "Thumb raised…" slider a little above the measured gap. That tolerates a
+  thumb farther from the fingers.
+- If a thumbs-up still undoes, **lower** it below that hand's measured gap,
+  which rejects raised thumbs more strictly.
+- Keep the value between the two measured groups (tucked about 0.1, raised
+  about 0.7 or more).
 
 Point, pinch and palm don't use the thumb rule. Unit tests confirm they are
 unchanged at the slider's extremes, 0.1 and 1.5.
@@ -117,6 +123,28 @@ test reports itself as **skipped**, not passed.
   and camera angles, including pointing straight at the lens.
 - **Throughput on real hardware.** The tests ran on CPU/SwiftShader in
   headless mode.
+
+## Fixes after the checkpoint (`c9872cd`)
+
+- **The only browser failure there (40/41)** was
+  `extension.e2e.ts` › "starts the fake camera and loads MediaPipe…", which
+  got "Mouse mode" instead of "Raise one hand".
+  - **Cause.** The HUD showed "Mouse mode" while `getUserMedia` was still
+    pending, and the new generic wait in `openConsole` accepted that as ready.
+  - **App fix.** The HUD now says "Waking the mirror…" until the camera
+    attempt finishes, and a second start can't overlap one in flight.
+  - **Harness fix.** Readiness now depends on the mode. With the fake camera
+    or a photo, the wait needs a live stream and a loaded tracker, and "Mouse
+    mode" never counts. With the camera missing or denied, it needs the help
+    panel shown *and* "Mouse mode".
+  - **Result.** The full suite then passed 41/41 on Linux.
+- **Windows checkouts.** `core.autocrlf` rewrote the `.pbtxt` fixtures, so the
+  SHA-256 checks failed. `.gitattributes` now marks them `-text`, and a fresh
+  `core.autocrlf=true` clone keeps the official bytes. The hash check itself
+  is unchanged.
+- **Slider direction.** An earlier version of this report said to *lower*
+  the thumb slider for missed fists. That was backwards: a fist needs
+  gap ≤ `thumbOutGap`, so you *raise* it.
 
 ## How to rerun
 

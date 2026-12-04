@@ -355,8 +355,9 @@ npm run test:browser      # builds dist/, then runs tests/browser/*.e2e.ts
 - **Thumbs-up vs fist.** A fist only counts when the thumb is tucked: its tip
   must be within `thumbOutGap` (0.5 palm sizes) of a finger joint. That stops
   a thumbs-up from undoing. It was checked on only 5 real photos. A fist with
-  the thumb sticking out sideways might not register; lower "Thumb raised…"
-  in the tuning panel if real fists don't undo.
+  the thumb sticking out sideways might not register. If real fists don't
+  undo, **raise** "Thumb raised…" in the tuning panel (a fist needs gap ≤
+  threshold). Lower it only if a thumbs-up still undoes.
 - **Favicons.** Most sites' favicons are remote, so those ghosts show a sigil.
   Adding the `favicon` permission to the manifest would let the background
   serve Chrome's cached favicons from the extension origin, still with no

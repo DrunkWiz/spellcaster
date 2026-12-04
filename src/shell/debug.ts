@@ -72,7 +72,7 @@ const SLIDERS: ReadonlyArray<{ key: ThresholdKey; label: string }> = [
   { key: 'pinchReleaseAbove', label: 'Pinch releases above' },
   { key: 'pinchMinIndexReach', label: 'New pinch needs index reach of at least' },
   { key: 'palmMinPinchRatio', label: 'Open palm needs thumb gap above' },
-  { key: 'thumbOutGap', label: 'Thumb raised (not a fist) when clear of fingers by' },
+  { key: 'thumbOutGap', label: 'Thumb raised (not a fist) above this gap; raise it if fists fail' },
   { key: 'flickSpeed', label: 'Flick faster than (palms/s)' },
   { key: 'minConfidence', label: 'Ignore handedness score below; also MediaPipe detector thresholds (floor 0.7)' },
 ];
