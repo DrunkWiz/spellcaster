@@ -19,14 +19,15 @@
     <header class="hud hud-top">
       <div class="brand">
         <h1>Spellcaster</h1>
-        <p class="tagline">Banish the tabs that haunt you</p>
+        <p class="tagline">Gesture-controlled tab cleaner</p>
       </div>
       <div class="readout" aria-live="polite">
         <span class="readout-label">Gesture</span>
         <span id="gesture" class="readout-value">Starting…</span>
         <span id="status" class="status"></span>
       </div>
-      <p class="tabs-left" title="Tabs in this window that Spellcaster may close. Pinned tabs, tabs playing sound and this console are not counted.">
+      <p id="tabs-left-pill" class="tabs-left" title="Tabs in this window that Spellcaster may close. Pinned tabs, tabs playing sound and this console are not counted.">
+        <span id="tabs-left-prefix" class="tabs-left-label" hidden>Real tabs:</span>
         <span id="tabs-left" class="tabs-left-value">–</span>
         <span id="tabs-left-label" class="tabs-left-label">tabs to clear</span>
       </p>
@@ -37,7 +38,7 @@
       <dl class="score" aria-label="Score">
         <div><dt>Banished</dt><dd id="score-banished">0</dd></div>
         <div><dt>Jarred</dt><dd id="score-jarred">0</dd></div>
-        <div><dt>Ectoplasm</dt><dd id="score-ecto">0</dd></div>
+        <div title="Game points: 1 fresh, 2 stale, 3 rotting, 5 dead"><dt>Ectoplasm pts</dt><dd id="score-ecto">0</dd></div>
       </dl>
       <button id="btn-practice" type="button" class="quiet" aria-pressed="false" title="Practise the gestures on one practice ghost. Real tabs are never touched.">Practice</button>
       <details id="spellbook" class="spellbook">
@@ -48,12 +49,13 @@
           <tr><th scope="row">Point</th><td>Aim the beam</td></tr>
           <tr><th scope="row">Pinch</th><td>Grab a ghost</td></tr>
           <tr><th scope="row">Flick and let go</th><td>Banish (close tab)</td></tr>
-          <tr><th scope="row">Let go over jar</th><td>Jar (bookmark, close)</td></tr>
+          <tr><th scope="row">Let go over jar</th><td>Jar — Bookmark &amp; close</td></tr>
           <tr><th scope="row">Fist, 0.6 s</th><td>Undo</td></tr>
-          <tr><th scope="row">Open palm, 1 s</th><td>Pause / resume</td></tr>
+          <tr><th scope="row">Open palm, 1 s</th><td>Pause / resume gestures (camera stays on)</td></tr>
         </tbody>
       </table>
       <p class="hint">Mouse: click a ghost, drag it to the jar, or use the buttons. Keys: <kbd>←</kbd><kbd>→</kbd> select, <kbd>Del</kbd> banishes, <kbd>J</kbd> jars, <kbd>Ctrl Z</kbd> undoes.</p>
+      <p class="hint">Ghost age is time since a tab was last used, not since it was opened. Dead means unused for at least 3 days.</p>
       <p class="hint">Point with your index finger up, in the camera's plane, not aimed at the lens.</p>
       <div class="buttons"><button id="btn-spellbook-ageing" type="button" title="Practice: see the four rot levels on sample ghosts">Ghost ageing</button><button id="btn-tuning" type="button" aria-pressed="false">Tuning panel</button></div>
       </div>
@@ -64,7 +66,7 @@
       <div class="footer-text">
         <p id="selection" class="selection">No ghost selected</p>
         <p class="helper">
-          Click a ghost, then <strong>Banish</strong> closes it, <strong>Jar</strong> bookmarks it then closes it, <strong>Undo</strong> brings it back.
+          Click a ghost, then <strong>Banish</strong> closes it, <strong>Jar — Bookmark &amp; close</strong> saves it to the "Spellcaster Jar" folder, then closes it, <strong>Undo</strong> brings it back.
           Pinned tabs and tabs playing sound are never shown or closed.
         </p>
         <p id="focus-hint" class="helper focus-hint" hidden></p>
@@ -72,13 +74,13 @@
       </div>
       <div class="buttons" role="group" aria-label="Actions">
         <button id="btn-banish" type="button" class="danger" disabled aria-keyshortcuts="Delete" title="Banish: close the selected tab (Delete)"><span>Banish</span><kbd>Del</kbd></button>
-        <button id="btn-jar" type="button" disabled aria-keyshortcuts="J" title="Jar: bookmark the selected tab into &quot;Spellcaster Jar&quot;, then close it (J)"><span>Jar</span><kbd>J</kbd></button>
+        <button id="btn-jar" type="button" disabled aria-keyshortcuts="J" aria-label="Jar — Bookmark &amp; close" title="Jar — Bookmark &amp; close: bookmark the selected tab into &quot;Spellcaster Jar&quot;, then close it (J)"><span>Jar — Bookmark &amp; close</span><kbd>J</kbd></button>
         <button id="btn-undo" type="button" disabled aria-keyshortcuts="Control+Z Meta+Z" title="Undo: reopen the last banished or jarred tab (Ctrl+Z)"><span>Undo</span><kbd>Ctrl Z</kbd></button>
         <span class="sep" aria-hidden="true"></span>
         <button id="btn-camera" type="button" class="quiet" hidden title="Turn the camera on for gestures">Try camera</button>
-        <button id="btn-pause" type="button" class="quiet" aria-pressed="false" title="Pause or resume gesture tracking">Pause</button>
+        <button id="btn-pause" type="button" class="quiet" aria-pressed="false" title="Pause gesture actions. The camera stays on; End session stops it.">Pause gestures</button>
         <button id="btn-sound" type="button" class="quiet" aria-pressed="true" title="Turn sound cues on or off">Sound on</button>
-        <button id="btn-end" type="button" class="quiet" title="Stop the camera and show the summary">End</button>
+        <button id="btn-end" type="button" class="quiet" title="End session: stop the camera and show the summary">End session</button>
       </div>
     </footer>
 
@@ -93,7 +95,7 @@
         <div id="ageing" hidden>
           <p class="practice-step"><span class="practice-step-num">Sample data, not your tabs</span> <strong class="practice-step-title">Ghost ageing</strong></p>
           <p class="practice-instruction">The longer a tab goes unused, the more its ghost rots: fresh, stale, rotting, dead.</p>
-          <p class="hint">It's a cue for what to review. Old doesn't automatically mean unwanted. These four samples can't be selected, closed or jarred.</p>
+          <p class="hint">Age is time since a tab was last used, not since it was opened; dead means unused for 3+ days. It's a cue for what to review. Old doesn't automatically mean unwanted. These four samples can't be selected, closed or jarred.</p>
         </div>
       </div>
       <div class="buttons">
@@ -138,7 +140,7 @@
       <p class="sum-total"><span id="sum-cleared" class="sum-total-value">0</span> <span id="sum-cleared-label">tabs cleared</span></p>
       <dl>
         <div><dt>Oldest tab cleared</dt><dd id="sum-oldest">None</dd></div>
-        <div><dt>Ectoplasm collected</dt><dd id="sum-ecto">0</dd></div>
+        <div><dt>Ectoplasm points (game score)</dt><dd id="sum-ecto">0</dd></div>
       </dl>
       <p id="sum-camera" class="hint">The camera is off.</p>
       <form method="dialog" class="buttons">

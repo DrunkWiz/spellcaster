@@ -137,7 +137,7 @@ describe('tab count, empty state and honest helper copy', () => {
   it('counts only closable tabs (not pinned, not the console)', async () => {
     await expect.poll(() => page.textContent('#tabs-left')).toBe('2');
     expect(await page.textContent('#tabs-left-label')).toBe('tabs to clear');
-    expect(await page.textContent('.helper')).toMatch(/Banish.*closes.*Jar.*bookmarks.*closes.*Undo.*back.*Pinned tabs and tabs playing sound/s);
+    expect(await page.textContent('.helper')).toMatch(/Banish.*closes.*Jar — Bookmark & close.*then closes.*Undo.*back.*Pinned tabs and tabs playing sound/s);
   });
 
   it('buttons say what they do, with keycaps and shortcuts', async () => {
@@ -306,6 +306,74 @@ describe('consecutive actions never target a just-closed tab', () => {
   it('no external requests or page errors', () => {
     expect(h.externalRequests).toEqual([]);
     expect(h.pageErrors).toEqual([]);
+  });
+});
+
+describe('names: Jar, gestures pause, End session, points, and the practice count', () => {
+  let h: Harness;
+  let page: Page;
+  beforeAll(async () => {
+    h = await launch({ width: 1024, height: 600 });
+    for (const t of ['Name A', 'Name B']) await h.addTab(t);
+    page = await h.openConsole('', { reducedMotion: true });
+  }, 120_000);
+  afterAll(async () => h?.close());
+
+  const nameOf = (sel: string) => page.locator(sel).evaluate((e) => (e.getAttribute('aria-label') ?? e.textContent ?? '').replace(/\s+/g, ' ').trim());
+
+  it('Jar says what it does, in the button, its accessible name, helper and Spellbook', async () => {
+    expect(await nameOf('#btn-jar')).toMatch(/^Jar — Bookmark & close/);
+    expect(await page.textContent('.helper')).toMatch(/Jar — Bookmark & close/);
+    expect(await page.textContent('#spellbook')).toMatch(/Jar — Bookmark & close/);
+    expect(await page.textContent('.score')).toMatch(/Ectoplasm pts/);
+  });
+
+  it('Pause gestures ↔ Resume gestures keeps the camera on; End session stops it; then Summary', async () => {
+    const camOn = () => page.evaluate(() => !!(document.getElementById('cam') as HTMLVideoElement).srcObject);
+    expect(await nameOf('#btn-pause')).toBe('Pause gestures');
+    expect(await page.getAttribute('#btn-pause', 'title')).toMatch(/camera stays on/i);
+    await page.click('#btn-pause');
+    expect(await nameOf('#btn-pause')).toBe('Resume gestures');
+    expect(await page.textContent('#gesture')).toBe('Gestures paused');
+    expect(await camOn()).toBe(true);
+    await page.click('#btn-pause');
+    expect(await nameOf('#btn-pause')).toBe('Pause gestures');
+    expect(await nameOf('#btn-end')).toBe('End session');
+    expect(await page.getAttribute('#btn-end', 'title')).toMatch(/stop the camera/i);
+    await page.click('#btn-end');
+    expect(await camOn()).toBe(false);
+    expect(await page.textContent('#summary')).toMatch(/Ectoplasm points \(game score\)/);
+    await page.keyboard.press('Escape');
+    expect(await nameOf('#btn-end')).toBe('Summary');
+  });
+
+  it('practice shows "Real tabs: N (safe)" with the same N, and exit restores "N tabs to clear"', async () => {
+    const pill = () => page.locator('#tabs-left-pill').evaluate((e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim());
+    expect(await pill()).toBe('2 tabs to clear');
+    await page.click('#btn-practice');
+    await expect.poll(pill).toBe('Real tabs: 2 (safe)');
+    await page.click('#btn-ageing');
+    expect(await pill()).toBe('Real tabs: 2 (safe)');
+    expect(await page.textContent('#ageing')).toMatch(/last used, not since it was opened.*unused for 3\+ days/s);
+    await page.click('#btn-practice-exit');
+    await expect.poll(pill).toBe('2 tabs to clear');
+  });
+
+  it('longer labels fit at 1024x600: one button row, no truncation, header within bounds', async () => {
+    const m = await page.evaluate(() => {
+      const btns = [...document.querySelectorAll('.hud-bottom .buttons button')].filter((b) => !(b as HTMLElement).hidden) as HTMLElement[];
+      const head = document.querySelector('.hud-top') as HTMLElement;
+      return {
+        rows: new Set(btns.map((b) => Math.round(b.getBoundingClientRect().top))).size,
+        clipped: btns.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.id),
+        headOverflow: head.scrollWidth > head.clientWidth + 1,
+        headH: head.getBoundingClientRect().height,
+      };
+    });
+    expect(m.rows).toBe(1);
+    expect(m.clipped).toEqual([]);
+    expect(m.headOverflow).toBe(false);
+    expect(m.headH).toBeLessThanOrEqual(72);
   });
 });
 

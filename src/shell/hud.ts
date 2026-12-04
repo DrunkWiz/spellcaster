@@ -123,7 +123,12 @@ export class Hud {
   /** Eligible ghosts (closable tabs) right now, or null while unknown. */
   setTabsLeft(n: number | null): void {
     this.set(el('tabs-left'), n === null ? '–' : String(n));
-    this.set(el('tabs-left-label'), n === 1 ? 'tab to clear' : 'tabs to clear');
+    const practising = document.body.classList.contains('practicing');
+    el('tabs-left-prefix').hidden = !practising;
+    this.set(el('tabs-left-label'), practising ? '(safe)' : n === 1 ? 'tab to clear' : 'tabs to clear');
+    el('tabs-left-pill').title = practising
+      ? 'Your real closable tabs. Practice never closes, bookmarks or reopens them.'
+      : 'Tabs in this window that Spellcaster may close. Pinned tabs, tabs playing sound and this console are not counted.';
   }
 
   setEmpty(empty: boolean): void {
@@ -140,8 +145,8 @@ export class Hud {
   /** After End: the footer End button reopens the summary. */
   setEnded(ended: boolean): void {
     const b = el<HTMLButtonElement>('btn-end');
-    this.set(b, ended ? 'Summary' : 'End');
-    b.title = ended ? 'Show the summary again' : 'Stop the camera and show the summary';
+    this.set(b, ended ? 'Summary' : 'End session');
+    b.title = ended ? 'Show the summary again' : 'End session: stop the camera and show the summary';
   }
 
   /** Footer feedback from core/feedback.ts focusFeedback (the single decision point). */
@@ -218,7 +223,10 @@ export class Hud {
 
   setPaused(paused: boolean): void {
     this.btnPause.setAttribute('aria-pressed', String(paused));
-    this.set(this.btnPause, paused ? 'Resume' : 'Pause');
+    this.set(this.btnPause, paused ? 'Resume gestures' : 'Pause gestures');
+    this.btnPause.title = paused
+      ? 'Resume gesture actions (the camera has stayed on)'
+      : 'Pause gesture actions. The camera stays on; End session stops it.';
   }
 
   setSound(on: boolean): void {

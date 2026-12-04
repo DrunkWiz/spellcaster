@@ -72,10 +72,10 @@ Use one hand, held up in front of the camera.
 | **Point** | Index finger out, other fingers curled | Moves the aim reticle. A beam comes from your fingertip, and ghosts' eyes follow it. |
 | **Pinch** | Thumb tip to index tip | Grabs the ghost under the reticle (or the one you aimed at in the last 0.4 s). |
 | **Flick** | Release the pinch with a quick, deliberate throw: faster than 1.2 palm-widths per second and at least 0.3 palm-widths of fairly straight travel within 150 ms | **Banish**: closes the tab. |
-| **Drop in jar** | Release the pinch over the jar (bottom right) | **Jar**: bookmarks the tab into a folder called *Spellcaster Jar* (created if missing), then closes it. |
+| **Drop in jar** (Jar — Bookmark & close) | Release the pinch over the jar (bottom right) | **Jar**: bookmarks the tab into a folder called *Spellcaster Jar* (created if missing), then closes it. |
 | **Slow release** | Release anywhere else, slowly | Nothing. The ghost floats back. |
 | **Fist** | Hold for 0.6 s, with the thumb tucked over the fingers (a thumbs-up doesn't count) | **Undo** the last banish or jar. The tab comes back through `chrome.sessions.restore`, and a jarred bookmark is removed. |
-| **Open palm** | Hold for 1 s | Pause or resume tracking. |
+| **Open palm** | Hold for 1 s | Pause or resume gestures (gesture actions only; the camera stays on). **End session** stops the camera. |
 
 **Pointing tip:** hold your index finger *up*, roughly flat to the camera's
 plane, as if pointing at something on a wall beside the screen. Don't aim it
@@ -193,9 +193,9 @@ Undo.
 | under 1 hour | fresh | smooth, glowing, bright eyes | 1 |
 | under 1 day | stale | sagging, droopy eyelids, drips | 2 |
 | under 3 days | rotting | jagged hem, holes, stitches, crooked mouth | 3 |
-| 3 days or more | dead | tattered, X eyes, crawlies, flickers | 5 |
+| 3 days or more unused | dead | tattered, X eyes, crawlies, flickers | 5 |
 
-Rot never relies on colour alone. Each level has a different silhouette and
+Age is time since a tab was last used (`tab.lastAccessed`), never time since it was opened. Rot never relies on colour alone. Each level has a different silhouette and
 face, and every ghost carries a text tag such as `rotting · 2 d`. With
 `prefers-reduced-motion`, ghosts stop drifting and dead ghosts stop
 flickering.
@@ -205,7 +205,7 @@ get no ghost. The background re-checks all three, plus the window, right
 before every close.
 
 The HUD shows the current gesture, souls banished, souls jarred and
-ectoplasm. Undo subtracts exactly what the action added. **End** shows tabs
+ectoplasm points (a game score). Undo subtracts exactly what the action added. **End** shows tabs
 cleared, the oldest tab cleared and its age, and the ectoplasm total.
 
 ## Privacy guarantee

@@ -106,3 +106,7 @@ phase 3) before any visual polish. Commit and push to `main` after each phase.
 - [x] 12.2 Practice bar hierarchy; footer helper hidden while practising; neutral copy "Point or relax your fingers to continue". _Req 19.2_
 - [x] 12.3 v0.2.0; `npm run package` (dependency-free ZIP); README install-first; release notes; writeup and 60–90 s demo script. _Req 19.3_
 - [x] 12.4 Tests: ageing unit test; `tests/browser/ageing.e2e.ts` at 1024×600 and 1280×720. **Pending:** full Windows browser suite, final capture, and release publication by the user.
+
+## Phase 13: Naming clarity
+
+- [x] 13.1 "Jar — Bookmark & close" (button, accessible name, helper, Spellbook); "Ectoplasm pts" and "Ectoplasm points (game score)"; "Pause gestures / Resume gestures" (the camera stays on) and "End session" (stops the camera; "Summary" afterwards); "time since last use", with dead meaning unused 3+ days, in the Spellbook and showcase; "Real tabs: N (safe)" while practising; tagline "Gesture-controlled tab cleaner". Footer compacts up to 1300 px. Regression tests in `ui.e2e.ts`. **Pending:** full Windows browser suite.

@@ -483,7 +483,7 @@ async function perform(kind: ActionKind, id: string, dir: Point = { x: 0, y: -1 
   sound.play(kind);
   if (kind === 'jar') burst(jar.x + jar.w / 2, jar.y + jar.h * 0.3, 'jar', reducedMotion);
   const verb = kind === 'banish' ? 'Banished' : 'Jarred';
-  hud.announce(`${verb} ${tab.title}. +${ECTOPLASM[level]} ectoplasm. Undo with a fist or Ctrl+Z.`);
+  hud.announce(`${verb} ${tab.title}. +${ECTOPLASM[level]} ectoplasm points. Undo with a fist or Ctrl+Z.`);
   void refreshTabs();
 }
 
@@ -521,7 +521,7 @@ async function performUndo(input: PracticeInput = 'mouse'): Promise<void> {
     score = undoLast(score).score;
     sound.play('undo');
     burst(cssW / 2, cssH * 0.8, 'undo', reducedMotion);
-    hud.announce(`${entry.title} returned. -${entry.ectoplasm} ectoplasm.`);
+    hud.announce(`${entry.title} returned. -${entry.ectoplasm} ectoplasm points.`);
   } else {
     score = dropLast(score).score;
     sound.play('error');
@@ -559,7 +559,7 @@ function handleEvents(events: readonly InteractionEvent[], flickDir: Point): voi
       case 'togglePause':
         hud.setPaused(e.paused);
         sound.play('pause');
-        hud.announce(e.paused ? 'Tracking paused.' : 'Tracking resumed.');
+        hud.announce(e.paused ? 'Gestures paused. The camera stays on.' : 'Gestures resumed.');
         break;
       case 'trackingLost':
         hud.announce('Tracking lost.');
@@ -671,8 +671,8 @@ function updateHudText(): void {
     return;
   }
   if (ix.paused) {
-    hud.setGesture('Paused');
-    hud.setStatus('Hold an open palm for 1 s to resume');
+    hud.setGesture('Gestures paused');
+    hud.setStatus('Camera on. Hold an open palm 1 s or press Resume gestures');
     return;
   }
   if (ix.lastSeenMs === null) {

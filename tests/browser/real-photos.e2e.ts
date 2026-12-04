@@ -95,10 +95,10 @@ describe('real photos through the bundled HandLandmarker (still image, not a web
       const r = await readout(page);
       console.log('[measured] right_hands.jpg', JSON.stringify(r));
       expect(r['Pose']).toMatch(/^palm/);
-      await expect.poll(() => page.textContent('#gesture'), { timeout: 5000 }).toBe('Paused');
+      await expect.poll(() => page.textContent('#gesture'), { timeout: 5000 }).toBe('Gestures paused');
       expect(await page.getAttribute('#btn-pause', 'aria-pressed')).toBe('true');
       await page.waitForTimeout(2000);
-      expect(await page.textContent('#gesture')).toBe('Paused'); // a still palm toggles once, not repeatedly
+      expect(await page.textContent('#gesture')).toBe('Gestures paused'); // a still palm toggles once, not repeatedly
     });
   });
 
