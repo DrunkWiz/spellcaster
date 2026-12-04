@@ -270,7 +270,15 @@ export function step(
   // 1. No confident hand in this frame.
   if (!lm) {
     if (state.lastSeenMs === null || state.trackingLost) return { state, events };
-    if (!(now - state.lastSeenMs >= LOST_AFTER_MS)) return { state, events };
+    if (!(now - state.lastSeenMs >= LOST_AFTER_MS)) {
+      // Unobserved time must not count toward any dwell. Keep the held ghost,
+      // lastSeenMs and an already-fired hold (so a blip can't re-fire it), but
+      // drop a pending release and an unfired fist/palm hold: both restart
+      // from fresh confident frames.
+      const keepHold = state.poseHold?.fired ? state.poseHold : null;
+      if (state.releaseSinceMs === null && keepHold === state.poseHold) return { state, events };
+      return { state: { ...state, releaseSinceMs: null, poseHold: keepHold }, events };
+    }
     if (state.phase === 'holding' && state.heldId !== null) events.push({ type: 'release', id: state.heldId });
     events.push({ type: 'trackingLost' });
     return {

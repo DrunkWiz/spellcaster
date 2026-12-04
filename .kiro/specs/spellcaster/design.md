@@ -347,6 +347,10 @@ tracker's MediaPipe thresholds are updated with `setOptions`.
   150 ms, for two windows: the one ending at the last pinched frame, and the
   one ending at confirmation. Either may pass `isFlick`. The trail restarts
   when samples are more than 120 ms apart.
+- **Gaps.** A non-confident frame before the 1 s lost limit clears
+  `releaseSinceMs` and an unfired `poseHold`, but keeps a fired one (so the
+  same pose after a blip doesn't undo or toggle again), the held ghost and
+  `lastSeenMs`.
 - **Defaults.** `flickSpeed` stays 1.2 (from the brief). The new
   `flickMinTravel` is 0.3: a property test found ±0.09-palm per-frame jitter
   reaching 0.2 travel, and 0.3 still leaves a 3 palm-sizes/s throw passing.

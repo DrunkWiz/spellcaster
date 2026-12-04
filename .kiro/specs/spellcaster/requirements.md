@@ -291,6 +291,10 @@ my own hand, because the defaults were only checked against synthetic hands.
 4. Jar priority, the fist-vs-thumb and fist-vs-pinch guards, confidence and
    tracking-loss safety, and at most one action per grab SHALL be preserved.
    Saved threshold overrides SHALL be kept; new fields fall back to defaults.
+5. Unobserved time (null or low-confidence frames) SHALL NOT count toward a
+   pending release or an unfired fist or palm hold; both restart from fresh
+   confident frames. A held ghost, `lastSeenMs` and the 1 s lost rule are
+   kept, and an already-fired hold SHALL NOT re-fire after a short gap.
 
 ## Known deviation
 

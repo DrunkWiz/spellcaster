@@ -91,3 +91,4 @@ phase 3) before any visual polish. Commit and push to `main` after each phase.
 - [x] 10.3 Flick guards: speed, travel (`flickMinTravel` 0.3, tunable), straightness, span; trail reset after gaps. _Req 17.3_
 - [x] 10.4 `tests/core/stability.test.ts`: positive and negative regressions (aim grace, jitter damping, scale invariance, noisy open frame, in-band wobble, confidence gaps, re-detection jump, lost during release, slow release, jitter, shaking, deliberate flick). Existing tests updated for release confirmation; real-photo tests unchanged. _Req 17.4_
 - [x] 10.5 Docs and steering. Commit "Phase 10". **Pending:** Windows browser suite and a fresh untuned recorded-camera demo by the user.
+- [x] 10.6 Review fix: gaps reset pending release and unfired pose dwell; fired holds are not re-armed. Regressions for an interrupted release over the jar and interrupted fist/palm dwell (they fail on the previous code). _Req 17.5_

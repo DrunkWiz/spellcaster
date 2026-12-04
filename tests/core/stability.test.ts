@@ -186,6 +186,81 @@ describe('pinch release stability', () => {
   });
 });
 
+describe('unobserved time never counts toward a dwell', () => {
+  const fist = (x = 600, y = 400) => place(canonicalHand('fist'), { x, y, scale: PALM });
+  const palm = (x = 600, y = 400) => place(canonicalHand('palm'), { x, y, scale: PALM });
+
+  it('pending release over the jar: a gap resets confirmation; a lone open frame afterwards does not jar', () => {
+    // Grab on the ghost, carry it slowly over the jar, start opening, then lose confidence.
+    const frames: F[] = [{ t: -300, lm: pinchHand(150, 150) }, { t: -150, lm: pinchHand(700, 500) }, { t: 0, lm: pinchHand(1175, 675) }, { t: 33, lm: pinchHand(1175, 675, 0.6) }];
+    for (let t = 66; t < 500; t += DT) frames.push({ t, lm: pinchHand(1175, 675), conf: 0.3 }); // unconfident
+    frames.push({ t: 500, lm: pinchHand(1175, 675, 0.6) });
+    const r = run(frames);
+    expect(r.types).toEqual(['grab']);
+    expect(r.s.phase).toBe('holding');
+    expect(r.s.releaseSinceMs).toBe(500); // confirmation restarted from the fresh open frame
+    // …and a fresh continuous 100 ms of open frames then jars, once.
+    const more = run([{ t: 533, lm: pinchHand(1175, 675, 0.6) }, { t: 566, lm: pinchHand(1175, 675, 0.6) }, { t: 600, lm: pinchHand(1175, 675, 0.6) }], r.s);
+    expect(more.types).toEqual(['jar', 'release']);
+  });
+
+  it('null frames (no hand) also reset a pending release', () => {
+    const frames: F[] = [{ t: 0, lm: pinchHand(150, 150) }, { t: 33, lm: pinchHand(150, 150, 0.6) }, { t: 66, lm: null }, { t: 400, lm: pinchHand(150, 150, 0.6) }];
+    const r = run(frames);
+    expect(r.types).toEqual(['grab']);
+    expect(r.s.releaseSinceMs).toBe(400);
+  });
+
+  it('interrupted fist dwell: 300 ms fist + gap + fist does not undo on reappearance; a fresh 600 ms does', () => {
+    const frames: F[] = [];
+    for (let t = 0; t <= 300; t += DT) frames.push({ t, lm: fist() });
+    for (let t = 333; t < 800; t += DT) frames.push({ t, lm: fist(), conf: 0.4 });
+    frames.push({ t: 800, lm: fist() });
+    expect(run(frames).types).toEqual([]);
+    for (let t = 833; t <= 1400; t += DT) frames.push({ t, lm: fist() });
+    expect(run(frames).types).toEqual([]); // 800 → 1394 is 594 ms, still short
+    frames.push({ t: 1433, lm: fist() });
+    expect(run(frames).types).toEqual(['undo']);
+  });
+
+  it('interrupted palm dwell does not pause on reappearance', () => {
+    const frames: F[] = [];
+    for (let t = 0; t <= 700; t += DT) frames.push({ t, lm: palm() });
+    frames.push({ t: 733, lm: null }, { t: 1100, lm: palm() });
+    const r = run(frames);
+    expect(r.types).toEqual([]);
+    expect(r.s.paused).toBe(false);
+  });
+
+  it('an already-fired fist is not re-armed by short gaps: one undo across blips', () => {
+    const frames: F[] = [];
+    for (let t = 0; t <= 700; t += DT) frames.push({ t, lm: fist() }); // fires at 0.6 s
+    for (let k = 0; k < 4; k++) {
+      const t0 = 733 + k * 400;
+      frames.push({ t: t0, lm: null }, { t: t0 + 100, lm: fist(), conf: 0.3 });
+      for (let t = t0 + 133; t < t0 + 400; t += DT) frames.push({ t, lm: fist() });
+    }
+    expect(run(frames).types).toEqual(['undo']);
+  });
+
+  it('an already-fired palm is not re-armed by short gaps: pauses once, stays paused', () => {
+    const frames: F[] = [];
+    for (let t = 0; t <= 1100; t += DT) frames.push({ t, lm: palm() });
+    frames.push({ t: 1133, lm: null });
+    for (let t = 1300; t <= 2600; t += DT) frames.push({ t, lm: palm() });
+    const r = run(frames);
+    expect(r.types).toEqual(['togglePause']);
+    expect(r.s.paused).toBe(true);
+  });
+
+  it('gaps keep the held ghost and the 1 s lost-after rule', () => {
+    const frames: F[] = [{ t: 0, lm: pinchHand(150, 150) }, { t: 33, lm: pinchHand(150, 150, 0.6) }];
+    for (let t = 66; t <= 1100; t += DT) frames.push({ t, lm: null });
+    const r = run(frames);
+    expect(r.types).toEqual(['grab', 'release', 'trackingLost']); // released at 1 s, no action
+  });
+});
+
 describe('flick intent', () => {
   it('property: slow releases (≤ 1 palm size/s, any direction; the ASL clip measured 0.07–0.32) never banish', () => {
     fc.assert(
