@@ -1,0 +1,22 @@
+Third-party components shipped in Spellcaster
+==============================================
+
+MediaPipe Tasks Vision (@mediapipe/tasks-vision 1.2.3)
+  Files: mediapipe/wasm/vision_wasm_internal.js, mediapipe/wasm/vision_wasm_internal.wasm,
+         and the MediaPipe code bundled into assets/console-*.js
+  Copyright: Google LLC
+  Licence: Apache License 2.0 (see Apache-2.0.txt)
+  Source: https://github.com/google-ai-edge/mediapipe
+  Modification: at build time the usage-metrics endpoint URL is replaced with an
+  inert data: URL so the extension makes no network requests.
+
+MediaPipe Hand Landmarker model (hand_landmarker.task, float16, version 1)
+  File: mediapipe/hand_landmarker.task
+  Copyright: Google LLC
+  Licence: Apache License 2.0 (see Apache-2.0.txt)
+  Source: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+  SHA-256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+  Unmodified.
+
+Everything else (code, procedural art, synthesised sounds) is original to
+Spellcaster and licensed under the MIT licence in LICENSE.

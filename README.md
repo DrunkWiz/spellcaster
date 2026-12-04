@@ -25,7 +25,8 @@ Video never leaves this device.
 1. Download **[Spellcaster-v0.2.0.zip](https://github.com/DrunkWiz/spellcaster/releases/latest/download/Spellcaster-v0.2.0.zip)**
    from the [latest release](https://github.com/DrunkWiz/spellcaster/releases/latest) and unzip it.
 2. In Chrome 121+, open `chrome://extensions`, turn on **Developer mode**, click
-   **Load unpacked** and choose the unzipped folder (the one containing `manifest.json`).
+   **Load unpacked** and choose the `Spellcaster-v0.2.0` folder (the one
+   containing `manifest.json`). `INSTALL.txt` inside repeats these steps.
 3. Pin Spellcaster from the puzzle-piece menu and click its icon. The console
    opens for that window; clicking again focuses the same console.
 4. Allow the camera when asked, or choose **Use the mouse**. Everything works

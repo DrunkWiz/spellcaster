@@ -26,6 +26,9 @@ System fonts only (`system-ui`, Georgia). No web fonts are bundled or downloaded
   `public/mediapipe/hand_landmarker.task`
   (SHA-256 `fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1`).
 
+  The full Apache 2.0 text and a notice file are in `licenses/` (also
+  shipped in the release ZIP).
+
   Spellcaster disables MediaPipe's built-in usage-metrics upload (see
   README, *Privacy*).
 

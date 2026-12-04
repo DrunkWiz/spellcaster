@@ -1,6 +1,11 @@
-// Packages dist/ as release/Spellcaster-v<version>.zip for "Load unpacked"
-// (unzip, then choose the folder). No dependencies: a plain deflate ZIP
-// written with node:zlib. Run via `npm run package` (builds first).
+// Packages the built extension as release/Spellcaster-v<version>.zip:
+//   Spellcaster-v<version>/            <- choose this folder in "Load unpacked"
+//     manifest.json, background.js, ... (dist/)
+//     LICENSE, CREDITS.md, INSTALL.txt
+//     licenses/Apache-2.0.txt, licenses/THIRD_PARTY_NOTICES.txt
+// No dependencies: a plain deflate ZIP written with node:zlib, with fixed
+// timestamps and sorted entries so the same inputs give the same bytes.
+// Run via `npm run package` (builds first).
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +27,26 @@ const crc32 = (b) => {
   for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 };
+const REPO = 'https://github.com/DrunkWiz/spellcaster';
+const INSTALL = `Spellcaster v${version}: install
+=============================
+
+1. Unzip this archive. You get a folder named Spellcaster-v${version}.
+2. In Chrome 121 or later, open chrome://extensions
+3. Turn on "Developer mode" (top right).
+4. Click "Load unpacked" and choose the Spellcaster-v${version} folder
+   (the one that contains manifest.json).
+5. Pin Spellcaster from the puzzle-piece menu and click its icon.
+6. Allow the camera, or choose "Use the mouse". Press Practice to learn
+   the gestures; real tabs are never touched there.
+
+Permissions: tabs, sessions, bookmarks only. No network requests.
+Video never leaves this device.
+
+Source, docs and issues: ${REPO}
+Licence: MIT (LICENSE). Third-party notices: licenses/THIRD_PARTY_NOTICES.txt
+`;
+
 const walk = (d) => readdirSync(d).sort().flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
 
 const DOS_TIME = 0;
@@ -29,9 +54,17 @@ const DOS_DATE = (2026 - 1980) << 9 | 12 << 5 | 5; // fixed date: reproducible a
 const locals = [];
 const centrals = [];
 let offset = 0;
-for (const file of walk(dist)) {
-  const name = Buffer.from(relative(dist, file).split('\\').join('/'), 'utf8');
-  const data = readFileSync(file);
+const top = `Spellcaster-v${version}/`;
+const entries = [
+  ...walk(dist).map((f) => [top + relative(dist, f).split('\\').join('/'), readFileSync(f)]),
+  [`${top}LICENSE`, readFileSync(join(root, 'LICENSE'))],
+  [`${top}CREDITS.md`, readFileSync(join(root, 'CREDITS.md'))],
+  [`${top}INSTALL.txt`, Buffer.from(INSTALL.replace(/\r?\n/g, '\r\n'), 'utf8')],
+  [`${top}licenses/Apache-2.0.txt`, readFileSync(join(root, 'licenses', 'Apache-2.0.txt'))],
+  [`${top}licenses/THIRD_PARTY_NOTICES.txt`, readFileSync(join(root, 'licenses', 'THIRD_PARTY_NOTICES.txt'))],
+].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+for (const [n, data] of entries) {
+  const name = Buffer.from(n, 'utf8');
   const comp = deflateRawSync(data, { level: 9 });
   const crc = crc32(data);
   const lh = Buffer.alloc(30);

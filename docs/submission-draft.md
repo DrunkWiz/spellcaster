@@ -54,9 +54,9 @@ flicker.
 
 ## How Kiro was used (all in the repo)
 
-- **Specs.** `.kiro/specs/spellcaster/` holds `requirements.md` (18 numbered
-  requirements), `design.md` and `tasks.md` (11 phases, one commit or more
-  each). The tasks were ordered so a working end-to-end demo was committed
+- **Specs.** `.kiro/specs/spellcaster/` holds `requirements.md` (numbered
+  requirements with acceptance criteria), `design.md` and `tasks.md` (phases,
+  each committed and pushed). The tasks were ordered so a working end-to-end demo was committed
   before any visual polish.
 - **Steering.** `.kiro/steering/` holds product, tech and structure rules
   every change had to keep: protected tabs, exact thresholds, three
@@ -88,7 +88,7 @@ flicker.
 
 **Verified by automated checks:**
 - type checks, core purity, trademark scan and hook format
-- 175 Node unit and property tests
+- the Node unit and property tests
 - the build's manifest, CSP and no-remote-URL check
 - `npm run test:browser`: the built extension in an isolated Chromium profile
   with disposable tabs. It covers tab actions, undo, the jar, protected tabs
