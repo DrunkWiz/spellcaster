@@ -1,6 +1,9 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { hysteresis, PINCH_BAND } from '../../src/core/hysteresis';
+import { DEFAULT_THRESHOLDS } from '../../src/core/config';
+import { hysteresis } from '../../src/core/hysteresis';
+
+const PINCH_BAND = DEFAULT_THRESHOLDS.pinchBand;
 
 describe('hysteresis', () => {
   it('engages below 0.25 and releases above 0.35', () => {

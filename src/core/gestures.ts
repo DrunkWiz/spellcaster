@@ -4,21 +4,15 @@
 // invariant under translation, uniform scaling and horizontal mirroring.
 // Landmarks are expected in a space with equal x and y units (screen pixels).
 
+import { DEFAULT_THRESHOLDS, type GestureThresholds } from './config';
 import { dist, midpoint, type Point } from './geometry';
-import { hysteresis, PINCH_BAND } from './hysteresis';
+import { hysteresis } from './hysteresis';
 
 export type Pose = 'none' | 'point' | 'pinch' | 'fist' | 'palm';
 export type FingerState = 'extended' | 'curled' | 'ambiguous';
 
 export const LANDMARK_COUNT = 21;
-/** d(wrist, tip) / d(wrist, pip) above this: finger extended. */
-export const EXTENDED_RATIO = 1.15;
-/** d(wrist, tip) / d(wrist, pip) below this: finger curled. */
-export const CURLED_RATIO = 1.0;
-/** A new pinch can't engage while the index tip is closer than this to the wrist (in palm sizes). Stops fists reading as pinches. */
-export const PINCH_MIN_INDEX_REACH = 1.1;
-/** Open palm needs the thumb away from the index tip by at least this many palm sizes. */
-export const PALM_MIN_PINCH_RATIO = 0.45;
+// Classification thresholds live in config.ts (DEFAULT_THRESHOLDS).
 /** The reticle sits this many palm sizes beyond the index tip, along the finger. */
 export const AIM_LEAD = 0.5;
 export const MIN_PALM_SIZE = 1e-6;
@@ -48,6 +42,8 @@ export interface HandFeatures {
   readonly indexReach: number;
   /** Index, middle, ring, pinky. */
   readonly fingers: readonly [FingerState, FingerState, FingerState, FingerState];
+  /** d(wrist, tip) / d(wrist, pip) for index, middle, ring, pinky (NaN if the pip sits on the wrist). */
+  readonly ratios: readonly [number, number, number, number];
 }
 
 export interface Classification {
@@ -72,50 +68,60 @@ function at(lm: readonly Point[], i: number): Point {
   return lm[i] as Point;
 }
 
-function fingerState(lm: readonly Point[], pip: number, tip: number): FingerState {
+function fingerRatio(lm: readonly Point[], pip: number, tip: number): number {
   const wrist = at(lm, WRIST);
   const toPip = dist(wrist, at(lm, pip));
-  if (toPip === 0) return 'ambiguous';
-  const ratio = dist(wrist, at(lm, tip)) / toPip;
-  if (ratio > EXTENDED_RATIO) return 'extended';
-  if (ratio < CURLED_RATIO) return 'curled';
+  return toPip === 0 ? Number.NaN : dist(wrist, at(lm, tip)) / toPip;
+}
+
+export function fingerState(ratio: number, cfg: GestureThresholds = DEFAULT_THRESHOLDS): FingerState {
+  if (Number.isNaN(ratio)) return 'ambiguous';
+  if (ratio > cfg.extendedRatio) return 'extended';
+  if (ratio < cfg.curledRatio) return 'curled';
   return 'ambiguous';
 }
 
-export function handFeatures(input: unknown): HandFeatures | null {
+export function handFeatures(input: unknown, cfg: GestureThresholds = DEFAULT_THRESHOLDS): HandFeatures | null {
   const lm = validLandmarks(input);
   if (!lm) return null;
   const palm = dist(at(lm, WRIST), at(lm, MIDDLE_MCP));
   if (!(palm > MIN_PALM_SIZE)) return null;
-  const fingers = FINGERS.map(([pip, tip]) => fingerState(lm, pip, tip)) as unknown as HandFeatures['fingers'];
+  const ratios = FINGERS.map(([pip, tip]) => fingerRatio(lm, pip, tip)) as unknown as HandFeatures['ratios'];
+  const fingers = ratios.map((r) => fingerState(r, cfg)) as unknown as HandFeatures['fingers'];
   return {
     palm,
     pinchRatio: dist(at(lm, THUMB_TIP), at(lm, INDEX_TIP)) / palm,
     indexReach: dist(at(lm, WRIST), at(lm, INDEX_TIP)) / palm,
     fingers,
+    ratios,
   };
 }
 
-export function poseFromFeatures(f: HandFeatures, pinched: boolean): Pose {
+export function poseFromFeatures(f: HandFeatures, pinched: boolean, cfg: GestureThresholds = DEFAULT_THRESHOLDS): Pose {
   if (pinched) return 'pinch';
   const [index, middle, ring, pinky] = f.fingers;
   const others = [middle, ring, pinky];
   if (index === 'curled' && others.every((s) => s === 'curled')) return 'fist';
-  if (index === 'extended' && others.every((s) => s === 'extended') && f.pinchRatio > PALM_MIN_PINCH_RATIO) return 'palm';
+  if (index === 'extended' && others.every((s) => s === 'extended') && f.pinchRatio > cfg.palmMinPinchRatio) return 'palm';
   if (index === 'extended' && others.every((s) => s === 'curled')) return 'point';
   return 'none';
+}
+
+/** Applies the pinch band, and refuses to *engage* a pinch while the index tip is tucked near the wrist. */
+export function pinchState(f: HandFeatures, pinchedPrev: boolean, cfg: GestureThresholds = DEFAULT_THRESHOLDS): boolean {
+  const pinched = hysteresis(pinchedPrev, f.pinchRatio, cfg.pinchBand);
+  return pinched && !pinchedPrev && f.indexReach < cfg.pinchMinIndexReach ? false : pinched;
 }
 
 /**
  * Classifies one frame. `pinchedPrev` is the pinch state from the previous
  * frame (hysteresis). Invalid input always gives `none` and no pinch.
  */
-export function classify(landmarks: unknown, pinchedPrev: boolean): Classification {
-  const f = handFeatures(landmarks);
+export function classify(landmarks: unknown, pinchedPrev: boolean, cfg: GestureThresholds = DEFAULT_THRESHOLDS): Classification {
+  const f = handFeatures(landmarks, cfg);
   if (!f) return { pose: 'none', pinched: false };
-  let pinched = hysteresis(pinchedPrev, f.pinchRatio, PINCH_BAND);
-  if (pinched && !pinchedPrev && f.indexReach < PINCH_MIN_INDEX_REACH) pinched = false;
-  return { pose: poseFromFeatures(f, pinched), pinched };
+  const pinched = pinchState(f, pinchedPrev, cfg);
+  return { pose: poseFromFeatures(f, pinched, cfg), pinched };
 }
 
 /** Where the beam lands: beyond the index tip along the PIP→tip direction. Input must be valid. */

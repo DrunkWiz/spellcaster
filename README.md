@@ -54,6 +54,11 @@ Use one hand, held up in front of the camera.
 | **Fist** | Hold for 0.6 s | **Undo** the last banish or jar. The tab comes back through `chrome.sessions.restore`, and a jarred bookmark is removed. |
 | **Open palm** | Hold for 1 s | Pause or resume tracking. |
 
+**Pointing tip:** hold your index finger *up*, roughly flat to the camera's
+plane, as if pointing at something on a wall beside the screen. Don't aim it
+straight at the lens. Aimed at the lens, the finger is foreshortened, so its
+tip barely moves away from the knuckle in the image and reads as curled.
+
 Details:
 - All distances are measured in palm sizes (wrist to the middle-finger
   knuckle), so they work at any distance from the camera.
@@ -64,6 +69,34 @@ Details:
   held ghost without acting on it.
 - If you release over the jar while moving fast, jar wins over flick, because
   it is the gentler action.
+
+## Tuning on a real hand
+
+The defaults were checked against synthetic hands, so tune them on your own
+hand and camera before a demo:
+
+1. Open the console with `?debug=1` added to its address
+   (`console.html?window=…&debug=1`), or open **Spellbook → Tuning panel**.
+2. The panel shows live values:
+   - pose and pinch state
+   - `pinchRatio`, and whether it is in the engage zone, in the band, or in the release zone
+   - `indexReach`, flagged when it blocks a new pinch
+   - each finger's tip/pip ratio with its extended, curled or ambiguous state
+   - tracker confidence, flagged when the frame is ignored
+   - hand speed in palms/s, measured the same way as a flick
+3. Drag the sliders. Changes apply immediately and are kept in this browser's
+   `localStorage`, so no new permissions are needed. A tampered or stale value
+   is clamped back into range when it loads.
+   - Confidence can be raised but never lowered below 0.7.
+   - The pinch band can't be inverted.
+4. **Copy thresholds** copies a TypeScript snippet to paste over
+   `DEFAULT_THRESHOLDS` in `src/core/config.ts`. **Reset to defaults** clears
+   the saved overrides.
+
+The value most likely to need a change is `pinchMinIndexReach` (default 1.1).
+It stops a fist from reading as a pinch, but a real pinch with a strongly
+bent index finger can fall under it. If your pinches show *blocks new pinch*,
+lower it until real pinches engage and fists still don't.
 
 ## Mouse and keyboard
 
@@ -138,6 +171,7 @@ requests at all, and the build enforces this in several layers:
 src/background.ts   service worker: the only code that calls chrome.tabs / bookmarks / sessions
 src/main.ts         console page: frame loop and wiring
 src/core/           pure functions, no browser APIs, time passed in as nowMs
+  config.ts         every gesture threshold (DEFAULT_THRESHOLDS), sanitizing, snippet
   gestures.ts       21 landmarks → point / pinch / fist / palm / none
   hysteresis.ts     pinch band (0.25 / 0.35)
   rot.ts            lastAccessed → fresh / stale / rotting / dead, ectoplasm
@@ -148,6 +182,7 @@ src/shell/          side effects
   camera.ts         getUserMedia and the ONE place x is mirrored
   tracker.ts        MediaPipe HandLandmarker from the extension origin
   render.ts         Canvas 2D: feed treatment, procedural ghosts, jar, beam
+  debug.ts          tuning panel: live features, threshold sliders (localStorage)
   hud.ts, pointer.ts, sound.ts, messages.ts, netguard.ts
 ```
 
@@ -228,7 +263,7 @@ npm run check          # type checks + purity + trademarks + tests
   bundle could be swapped in later without code changes.
 - **Gesture thresholds** follow the brief exactly. They were checked against
   synthetic hands and in a headless browser with a fake camera, not yet against
-  many real hands and lighting conditions.
+  many real hands and lighting conditions. Use the tuning panel (above).
 - **Favicons.** Most sites' favicons are remote, so those ghosts show a sigil.
   Adding the `favicon` permission to the manifest would let the background
   serve Chrome's cached favicons from the extension origin, still with no

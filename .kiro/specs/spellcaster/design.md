@@ -282,6 +282,23 @@ Guards:
 - `scripts/check-trademarks.mjs` scans UI copy, README, CREDITS and assets for
   banned third-party names.
 
+## Threshold config and tuning panel
+
+`core/config.ts` exports `DEFAULT_THRESHOLDS`, the brief's values. `handFeatures`,
+`classify`, `pinchState`, `poseFromFeatures` and `step` take it as an optional
+last parameter. `sanitizeThresholds(unknown)` does three things:
+- clamps each value to `THRESHOLD_RANGES`
+- forces `curledRatio ≤ extendedRatio` and `engageBelow ≤ releaseAbove`
+- keeps `minConfidence ≥ 0.7`
+
+`shell/debug.ts` builds the panel with DOM APIs and `textContent` only. For
+every detected hand it computes features from the same mirrored view-space
+landmarks the core uses, including hands the core ignores for low confidence.
+It measures speed with the core `flickSpeed` over a 150 ms palm-centre
+trail. Overrides live in `localStorage` under `spellcaster.thresholds.v1` and
+are removed when they equal the defaults. When `minConfidence` changes, the
+tracker's MediaPipe thresholds are updated with `setOptions`.
+
 ## Error handling
 
 - A camera error shows a help panel with retry and keeps mouse mode working.

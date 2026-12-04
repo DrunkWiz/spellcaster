@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Point } from '../../src/core/geometry';
+import { sanitizeThresholds } from '../../src/core/config';
 import { aimPoint, classify, handFeatures, pinchPoint } from '../../src/core/gestures';
 import { canonicalHand, place, type FixturePose } from './fixtures';
 
@@ -124,6 +125,48 @@ describe('classify: exact invariance properties', () => {
       { numRuns: 500 },
     );
     for (const p of ['point', 'pinch', 'fist', 'palm']) expect(seen.has(p)).toBe(true);
+  });
+});
+
+describe('classify: thresholds come from the config', () => {
+  it('pinchMinIndexReach: 0 lets a tucked index engage a pinch; the default blocks it', () => {
+    const fist = canonicalHand('fist');
+    const tip = fist[8] as Point;
+    fist[4] = { x: tip.x - 0.05, y: tip.y };
+    expect(classify(fist, false).pinched).toBe(false);
+    expect(classify(fist, false, sanitizeThresholds({ pinchMinIndexReach: 0 })).pinched).toBe(true);
+  });
+
+  it('a wider pinch band engages a looser pinch', () => {
+    const loose = canonicalHand('pinch', 0.3);
+    expect(classify(loose, false).pinched).toBe(false);
+    expect(classify(loose, false, sanitizeThresholds({ pinchBand: { engageBelow: 0.32, releaseAbove: 0.45 } })).pinched).toBe(true);
+  });
+
+  it('finger ratios are exposed and drive the state', () => {
+    const f = handFeatures(canonicalHand('point'));
+    expect(f?.ratios).toHaveLength(4);
+    expect(f?.fingers[0]).toBe('extended');
+    const strict = handFeatures(canonicalHand('point'), sanitizeThresholds({ extendedRatio: 1.6 }));
+    expect(strict?.fingers[0]).not.toBe('extended');
+  });
+
+  it('property: invariance holds for any valid config', () => {
+    const cfgArb = fc.record({
+      extendedRatio: fc.double({ min: 0.9, max: 1.7, noNaN: true }),
+      curledRatio: fc.double({ min: 0.5, max: 1.4, noNaN: true }),
+      pinchMinIndexReach: fc.double({ min: 0, max: 2, noNaN: true }),
+      pinchBand: fc.record({ engageBelow: fc.double({ min: 0, max: 1, noNaN: true }), releaseAbove: fc.double({ min: 0, max: 1, noNaN: true }) }),
+    }).map(sanitizeThresholds);
+    fc.assert(
+      fc.property(anyHand, cfgArb, fc.integer({ min: -4, max: 6 }), fc.boolean(), (lm, cfg, k, prev) => {
+        const base = classify(lm, prev, cfg);
+        const s = 2 ** k;
+        expect(classify(lm.map((p) => ({ x: 1 - p.x, y: p.y })), prev, cfg)).toEqual(base);
+        expect(classify(lm.map((p) => ({ x: p.x * s + 0.5, y: p.y * s - 0.25 })), prev, cfg)).toEqual(base);
+      }),
+      { numRuns: 500 },
+    );
   });
 });
 

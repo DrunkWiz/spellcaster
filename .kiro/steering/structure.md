@@ -17,6 +17,7 @@ src/
   main.ts                 Console entry: frame loop, wiring, event handling
   styles.css              HUD styles (AA contrast palette)
   core/                   PURE. No browser APIs, time passed in as nowMs
+    config.ts             DEFAULT_THRESHOLDS (all gesture thresholds), sanitizeThresholds, thresholdsSnippet
     geometry.ts           Point, dist, rect overlap, mulberry32, hashString
     hysteresis.ts         Generic hysteresis + PINCH_BAND
     gestures.ts           handFeatures, classify, aimPoint, pinchPoint, palmCenter
@@ -30,10 +31,12 @@ src/
     netguard.ts           Refuses non-extension-origin network requests
     messages.ts           Console <-> background protocol, validators, send()
     render.ts             Canvas 2D scene: feed, ghosts, jar, reticle, beam, effects
+    debug.ts              Tuning panel (?debug=1): live hand features, threshold sliders, localStorage
     hud.ts                DOM HUD, buttons, summary, camera help, toasts
     pointer.ts            Mouse and keyboard fallback
     sound.ts              Runtime-synthesised sound cues
 tests/core/               Vitest + fast-check, one file per core module
+tests/ui/                 Pure UI checks (WCAG contrast of the palette)
 scripts/                  copy-mediapipe, check-core-purity, check-trademarks, make-icons
 .kiro/specs/spellcaster/  requirements.md, design.md, tasks.md
 .kiro/steering/           product.md, tech.md, structure.md

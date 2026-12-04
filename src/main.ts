@@ -11,10 +11,12 @@ import {
   type InteractionEvent,
   type World,
 } from './core/interaction';
+import { handFeatures, pinchState, poseFromFeatures } from './core/gestures';
 import { jarRect, layoutGhosts, playArea, truncateTitle, type GhostSlot } from './core/layout';
 import { ECTOPLASM, formatAge, rotLevel, tabAgeMs } from './core/rot';
 import { EMPTY_SCORE, dropLast, lastEntry, record, summarize, undoLast, type ActionKind } from './core/score';
 import { CameraError, startCamera, stopCamera, toView, viewTransform, watchCameraPermission } from './shell/camera';
+import { loadThresholds, SpeedMeter, TuningPanel } from './shell/debug';
 import { Hud, POSE_NAMES } from './shell/hud';
 import { isBroadcast, send, type GhostTab } from './shell/messages';
 import { PointerControl } from './shell/pointer';
@@ -50,6 +52,17 @@ let jar: Rect = { x: 0, y: 0, w: 0, h: 0 };
 const pending = new Set<string>();
 const favicons = new Map<string, HTMLImageElement>();
 const sound = new Sound();
+
+// Gesture thresholds: defaults from core/config.ts, optionally overridden by the tuning panel.
+let thresholds = loadThresholds();
+const speedMeter = new SpeedMeter();
+let tuningPinched = false;
+const tuning = new TuningPanel(document.getElementById('btn-tuning') as HTMLButtonElement, thresholds, (t) => {
+  const confChanged = t.minConfidence !== thresholds.minConfidence;
+  thresholds = t;
+  if (confChanged) tracker?.setMinConfidence(t.minConfidence);
+});
+if (new URLSearchParams(location.search).get('debug') === '1') tuning.setOpen(true);
 
 // Display state for animation (shell only; the core layout stays pure).
 interface Shown {
@@ -306,7 +319,7 @@ async function startHunt(): Promise<void> {
   ix = initialState();
   hud.setPaused(false);
   hud.setGesture('Waking the mirror…');
-  const trackerP = tracker ? Promise.resolve(tracker) : createTracker();
+  const trackerP = tracker ? Promise.resolve(tracker) : createTracker(thresholds.minConfidence);
   try {
     await startCamera(video);
     cameraOn = true;
@@ -433,12 +446,29 @@ function frame(): void {
         const hand = raw ? { landmarks: toView(transform, raw.landmarks), confidence: raw.confidence } : null;
         // Flick direction comes from the palm trail before the release clears it.
         const trail = ix.samples;
-        const r = step(ix, { nowMs: perfNow, hand }, world);
+        const r = step(ix, { nowMs: perfNow, hand }, world, thresholds);
         ix = r.state;
         const a = trail[0];
         const b = trail[trail.length - 1];
         const dir = a && b && (a.x !== b.x || a.y !== b.y) ? { x: b.x - a.x, y: b.y - a.y } : { x: 0, y: -1 };
         handleEvents(r.events, dir);
+        if (tuning.open) {
+          // Raw features for every detected hand, even ones the core ignores for low confidence.
+          const features = hand ? handFeatures(hand.landmarks, thresholds) : null;
+          const pinched = features ? pinchState(features, tuningPinched, thresholds) : false;
+          tuningPinched = pinched;
+          tuning.update(
+            {
+              confidence: hand ? hand.confidence : null,
+              features,
+              pose: features ? poseFromFeatures(features, pinched, thresholds) : 'none',
+              pinched,
+              speed: speedMeter.push(perfNow, features && hand ? hand.landmarks : null, features?.palm ?? 0),
+              paused: ix.paused,
+            },
+            perfNow,
+          );
+        }
       }
       trackerErrors = 0;
     } catch (e) {

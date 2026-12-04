@@ -309,6 +309,107 @@ dialog dd {
   font-weight: 600;
 }
 
+/* Tuning panel (console.html?debug=1). Same AA palette as the HUD. */
+.tuning {
+  top: 96px;
+  left: 12px;
+  width: 340px;
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+  padding: 10px 14px;
+  z-index: 4;
+  background: var(--panel);
+  font-size: 13px;
+}
+.tuning[hidden] {
+  display: none;
+}
+.tuning-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tuning h2 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ecto);
+}
+.tuning-close {
+  min-height: 30px;
+  padding: 3px 10px;
+  font-size: 13px;
+}
+.tuning-note {
+  margin: 6px 0;
+  color: var(--muted);
+}
+.tuning-live {
+  margin: 6px 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+.tuning-live div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(125, 255, 178, 0.15);
+}
+.tuning-live dt {
+  color: var(--muted);
+}
+.tuning-live dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: right;
+}
+.tuning-sliders {
+  border: 1px solid rgba(125, 255, 178, 0.3);
+  border-radius: 8px;
+  margin: 0 0 10px;
+  padding: 6px 10px 8px;
+}
+.tuning-sliders legend {
+  color: var(--ecto);
+  font-weight: 700;
+  padding: 0 4px;
+}
+.tuning-slider {
+  display: grid;
+  grid-template-columns: 1fr 3.2em;
+  gap: 2px 8px;
+  margin: 6px 0;
+}
+.tuning-slider label {
+  grid-column: 1 / -1;
+  color: var(--ink);
+}
+.tuning-slider input {
+  accent-color: var(--ecto);
+  width: 100%;
+}
+.tuning-slider input:focus-visible {
+  outline: 3px solid var(--focus);
+}
+.tuning-slider output {
+  color: var(--gold);
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tuning-snippet {
+  width: 100%;
+  margin-top: 8px;
+  font: 12px ui-monospace, Menlo, Consolas, monospace;
+  color: var(--ink);
+  background: #000;
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+}
+.spellbook-body .buttons {
+  margin-top: 8px;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

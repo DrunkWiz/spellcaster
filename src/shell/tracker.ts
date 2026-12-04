@@ -3,7 +3,7 @@
 // Model: public/mediapipe/hand_landmarker.task (committed).
 
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
-import { MIN_CONFIDENCE } from '../core/interaction';
+import { CONFIDENCE_FLOOR } from '../core/config';
 
 export interface RawHand {
   /** 21 landmarks normalised to the (unmirrored) video frame. */
@@ -15,30 +15,35 @@ export interface Tracker {
   readonly delegate: 'GPU' | 'CPU';
   /** Runs detection if the video has a new frame. Returns undefined when there was no new frame. */
   detect(video: HTMLVideoElement, nowMs: number): RawHand | null | undefined;
+  /** Updates MediaPipe's own detection/tracking thresholds (live tuning). */
+  setMinConfidence(v: number): void;
   close(): void;
 }
 
-async function create(delegate: 'GPU' | 'CPU'): Promise<HandLandmarker> {
+const confidenceOptions = (v: number) => {
+  const c = Math.max(CONFIDENCE_FLOOR, v);
+  return { minHandDetectionConfidence: c, minHandPresenceConfidence: c, minTrackingConfidence: c };
+};
+
+async function create(delegate: 'GPU' | 'CPU', minConfidence: number): Promise<HandLandmarker> {
   const fileset = await FilesetResolver.forVisionTasks(chrome.runtime.getURL('mediapipe/wasm'), false);
   return HandLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetPath: chrome.runtime.getURL('mediapipe/hand_landmarker.task'), delegate },
     runningMode: 'VIDEO',
     numHands: 1,
-    minHandDetectionConfidence: MIN_CONFIDENCE,
-    minHandPresenceConfidence: MIN_CONFIDENCE,
-    minTrackingConfidence: MIN_CONFIDENCE,
+    ...confidenceOptions(minConfidence),
   });
 }
 
-export async function createTracker(): Promise<Tracker> {
+export async function createTracker(minConfidence: number): Promise<Tracker> {
   let landmarker: HandLandmarker;
   let delegate: 'GPU' | 'CPU' = 'GPU';
   try {
-    landmarker = await create('GPU');
+    landmarker = await create('GPU', minConfidence);
   } catch (e) {
     console.warn('Spellcaster: GPU delegate unavailable, using CPU.', e);
     delegate = 'CPU';
-    landmarker = await create('CPU');
+    landmarker = await create('CPU', minConfidence);
   }
   let lastVideoTime = -1;
   let lastTs = 0;
@@ -56,6 +61,9 @@ export async function createTracker(): Promise<Tracker> {
       // Handedness score is the per-hand confidence MediaPipe exposes.
       const confidence = result.handedness[0]?.[0]?.score ?? 0;
       return { landmarks: lm, confidence };
+    },
+    setMinConfidence(v) {
+      landmarker.setOptions(confidenceOptions(v)).catch((e) => console.warn('Spellcaster: could not update tracker confidence', e));
     },
     close() {
       landmarker.close();

@@ -49,6 +49,17 @@ export function ectoplasmFor(level: RotLevel): number {
 }
 
 /** Short human age: "just now", "42 min", "5 h", "3 d". */
+/**
+ * Age phrase that reads naturally after a tab title, e.g. "Inbox (3 d old)".
+ * "just now" becomes "last used just now" (age is time since last use, not
+ * since opening). NaN gives "age unknown".
+ */
+export function describeAge(ageMs: number): string {
+  if (Number.isNaN(ageMs)) return 'age unknown';
+  const a = formatAge(ageMs);
+  return a === 'just now' ? 'last used just now' : `${a} old`;
+}
+
 export function formatAge(ageMs: number): string {
   if (!(ageMs >= MINUTE_MS)) return 'just now';
   if (ageMs === Number.POSITIVE_INFINITY) return 'ages';

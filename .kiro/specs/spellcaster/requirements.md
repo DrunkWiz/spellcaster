@@ -188,6 +188,27 @@ every action to work another way.
    privacy guarantee, and how Kiro specs, steering, hooks and property-based tests
    were used.
 
+## Requirement 13: Threshold tuning
+
+**User story:** As the demo presenter, I want to tune gesture thresholds on
+my own hand, because the defaults were only checked against synthetic hands.
+
+1. Every gesture threshold (extended ratio, curled ratio, pinch index-reach
+   guard, palm thumb gap, pinch band, flick speed, minimum confidence) SHALL be
+   defined in one exported config object in `src/core/config.ts`.
+2. WHEN the console is opened with `?debug=1`, or the user presses the
+   Spellbook's Tuning panel button, THEN a panel SHALL show live: pose, pinched,
+   pinch ratio, index reach, each finger's tip/pip ratio and state, tracker
+   confidence and hand speed in palms per second.
+3. The panel SHALL let the user adjust every threshold live with sliders. The
+   values SHALL be kept in `localStorage`, with no new permissions, and SHALL
+   be sanitized on load: clamped to range, with a band that is never inverted
+   and confidence never below 0.7.
+4. A Copy thresholds button SHALL copy the values as a TypeScript snippet. If
+   the clipboard is unavailable, the snippet SHALL be shown, selected.
+5. The summary's oldest-tab line SHALL read naturally for every age, for
+   example "(last used just now)" or "(3 d old)".
+
 ## Known deviation
 
 The brief asks for the *lite* hand model. MediaPipe only publishes one

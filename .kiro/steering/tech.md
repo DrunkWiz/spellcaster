@@ -35,6 +35,14 @@ inclusion: always
   Time comes in as `nowMs`. Imports only from `src/core`.
 - `src/shell/*` holds all side effects: camera, tracker, render, HUD,
   pointer, sound, messages, netguard.
+- **Every gesture threshold lives in `DEFAULT_THRESHOLDS` in `src/core/config.ts`**
+  (extended/curled ratios, pinch band, pinch index-reach guard, palm thumb gap,
+  flick speed, min confidence). Core functions take the config as a parameter
+  that defaults to it. Don't add loose threshold constants elsewhere.
+- Overrides from the tuning panel (`shell/debug.ts`, `?debug=1`) are stored in
+  `localStorage` (never `chrome.storage`, which would need a new permission)
+  and always pass through `sanitizeThresholds`. `minConfidence` never goes
+  below `CONFIDENCE_FLOOR` (0.7).
 - Mirror x **once**, in `shell/camera.ts`. Everything downstream works in
   mirrored screen pixels.
 - Hand maths uses 2D Euclidean distances divided by palm size, so the classifier

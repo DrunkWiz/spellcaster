@@ -49,3 +49,10 @@ phase 3) before any visual polish. Commit and push to `main` after each phase.
 
 - [x] 5.1 README: pitch, Load unpacked install, gestures table, mouse and keyboard table, privacy guarantee, architecture, how Kiro specs, steering, hooks and property tests were used. _Req 12.3_
 - [x] 5.2 Final checks: types, purity, trademarks, tests, build. Mark tasks done. Commit "Phase 5: docs".
+
+## Phase 6: Pre-demo follow-ups
+
+- [x] 6.1 `core/rot.ts` `describeAge` and the summary line ("last used just now", "3 d old"), with a property test over every `formatAge` output. _Req 13.5_
+- [x] 6.2 `core/config.ts`: `DEFAULT_THRESHOLDS`, `sanitizeThresholds`, `thresholdsSnippet`. Gestures and interaction take the config as a parameter. Property tests: any stored input gives a valid config, sanitizing is idempotent, the snippet round-trips, classifier invariance holds for any config, and nothing acts below 0.7 for any config. _Req 13.1, 13.3_
+- [x] 6.3 `shell/debug.ts` tuning panel (`?debug=1` or the Spellbook toggle): live readout, sliders, localStorage, Copy thresholds, Reset. The tracker's MediaPipe confidence follows the slider. _Req 13.2 to 13.4_
+- [x] 6.4 README tuning section and pointing tip. Steering updated. Commit "Phase 6".

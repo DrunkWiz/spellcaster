@@ -5,6 +5,7 @@
 // are only emitted on the release transition out of `holding`, so a grab
 // produces at most one of them.
 
+import { DEFAULT_THRESHOLDS, type GestureThresholds } from './config';
 import { dist, type Point } from './geometry';
 import {
   aimPoint,
@@ -17,10 +18,8 @@ import {
   type Pose,
 } from './gestures';
 
-export const MIN_CONFIDENCE = 0.7;
+// minConfidence and flickSpeed live in config.ts (DEFAULT_THRESHOLDS).
 export const LOST_AFTER_MS = 1000;
-/** Palm sizes per second. */
-export const FLICK_SPEED = 1.2;
 export const FLICK_WINDOW_MS = 150;
 export const MIN_FLICK_SPAN_MS = 40;
 export const UNDO_HOLD_MS = 600;
@@ -151,17 +150,22 @@ export function setPaused(state: InteractionState, paused: boolean): StepResult 
   };
 }
 
-function confidentLandmarks(hand: HandFrame | null): readonly Point[] | null {
+function confidentLandmarks(hand: HandFrame | null, cfg: GestureThresholds): readonly Point[] | null {
   if (!hand) return null;
-  if (typeof hand.confidence !== 'number' || !(hand.confidence >= MIN_CONFIDENCE)) return null;
+  if (typeof hand.confidence !== 'number' || !(hand.confidence >= cfg.minConfidence)) return null;
   const lm = validLandmarks(hand.landmarks);
   return lm && handFeatures(lm) ? lm : null;
 }
 
-export function step(state: InteractionState, input: FrameInput, world: World): StepResult {
+export function step(
+  state: InteractionState,
+  input: FrameInput,
+  world: World,
+  cfg: GestureThresholds = DEFAULT_THRESHOLDS,
+): StepResult {
   const now = input.nowMs;
   const events: InteractionEvent[] = [];
-  const lm = confidentLandmarks(input.hand);
+  const lm = confidentLandmarks(input.hand, cfg);
 
   // 1. No confident hand in this frame.
   if (!lm) {
@@ -187,8 +191,8 @@ export function step(state: InteractionState, input: FrameInput, world: World): 
   }
 
   // 2. Classify.
-  const { pose, pinched } = classify(lm, state.pinched);
-  const palm = handFeatures(lm)?.palm ?? 0;
+  const { pose, pinched } = classify(lm, state.pinched, cfg);
+  const palm = handFeatures(lm, cfg)?.palm ?? 0;
   if (state.trackingLost) events.push({ type: 'trackingFound' });
 
   // 3. Pose holds (fist = undo, palm = pause toggle), once per hold.
@@ -258,7 +262,7 @@ export function step(state: InteractionState, input: FrameInput, world: World): 
       events.push({ type: 'jar', id });
     } else {
       const speed = flickSpeed(samples);
-      if (speed > FLICK_SPEED) events.push({ type: 'banish', id, speed });
+      if (speed > cfg.flickSpeed) events.push({ type: 'banish', id, speed });
     }
     events.push({ type: 'release', id });
     next = { ...next, ...NOT_HOLDING, lastAim: null };

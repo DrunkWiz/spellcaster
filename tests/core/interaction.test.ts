@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_THRESHOLDS, sanitizeThresholds, type GestureThresholds } from '../../src/core/config';
 import { pointInRect, type Point, type Rect } from '../../src/core/geometry';
 import {
   initialState,
@@ -62,6 +63,26 @@ describe('interaction: scripted gestures', () => {
     expect(types).toEqual(['grab', 'banish', 'release']);
     expect(events[1]).toMatchObject({ type: 'banish', id: 'a' });
     expect(state.phase).toBe('idle');
+  });
+
+  it('flickSpeed and minConfidence come from the config passed to step', () => {
+    // ~3 palms/s: 100 px palm moving 10 px per 33 ms frame.
+    const frames: F[] = [aimAtA(0), { t: 33, lm: pinchHand(150, 150) }];
+    for (let i = 1; i <= 6; i++) frames.push({ t: 33 + i * 33, lm: pinchHand(150 + i * 10, 150) });
+    frames.push({ t: 33 + 7 * 33, lm: pinchHand(220, 150, 0.6) });
+    const runWith = (cfg: GestureThresholds, conf = 0.95) => {
+      let s = initialState();
+      const out: string[] = [];
+      for (const f of frames) {
+        const r = step(s, { nowMs: f.t, hand: f.lm ? { landmarks: f.lm, confidence: conf } : null }, world, cfg);
+        s = r.state;
+        out.push(...r.events.map((e) => e.type));
+      }
+      return out;
+    };
+    expect(runWith(DEFAULT_THRESHOLDS)).toEqual(['grab', 'banish', 'release']);
+    expect(runWith(sanitizeThresholds({ flickSpeed: 5 }))).toEqual(['grab', 'release']);
+    expect(runWith(sanitizeThresholds({ minConfidence: 0.97 }), 0.95)).toEqual([]);
   });
 
   it('a slow release elsewhere does nothing', () => {
@@ -231,6 +252,23 @@ describe('interaction: properties', () => {
         expect(actions).toBeLessThanOrEqual(grabs);
       }),
       { numRuns: 1000 },
+    );
+  });
+
+  it('property: for any sanitized config, frames below 0.7 never produce events', () => {
+    fc.assert(
+      fc.property(fc.array(frameArb, { maxLength: 60 }), fc.anything(), fc.double({ min: 0, max: 1, noNaN: true }), (frames, raw, minConf) => {
+        const cfg = sanitizeThresholds(typeof raw === 'object' && raw !== null ? { ...raw, minConfidence: minConf } : { minConfidence: minConf });
+        let state = initialState();
+        let t = 0;
+        for (const f of frames) {
+          t += f.dt;
+          const lm = landmarksFor(f);
+          const r = step(state, { nowMs: t, hand: lm ? { landmarks: lm, confidence: Math.min(f.conf, 0.6999) } : null }, world, cfg);
+          state = r.state;
+          expect(r.events).toEqual([]);
+        }
+      }),
     );
   });
 

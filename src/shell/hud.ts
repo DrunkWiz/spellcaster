@@ -2,7 +2,7 @@
 // screen-reader announcements. All user-facing copy outside console.html is here.
 
 import type { Pose } from '../core/gestures';
-import { formatAge } from '../core/rot';
+import { describeAge } from '../core/rot';
 import type { Score, Summary } from '../core/score';
 import type { CameraErrorKind } from './camera';
 
@@ -120,7 +120,7 @@ export class Hud {
 
   showSummary(s: Summary): void {
     el('sum-cleared').textContent = String(s.tabsCleared);
-    el('sum-oldest').textContent = s.oldest ? `${s.oldest.title} (${formatAge(s.oldest.ageMs)} old)` : 'None';
+    el('sum-oldest').textContent = s.oldest ? `${s.oldest.title} (${describeAge(s.oldest.ageMs)})` : 'None';
     el('sum-ecto').textContent = String(s.ectoplasm);
     if (!this.summary.open) this.summary.showModal();
   }
