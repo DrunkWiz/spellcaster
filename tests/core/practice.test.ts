@@ -15,7 +15,7 @@ describe('practice progression', () => {
     expect(s.step).toBe('done');
     expect(s.ghost).toBe('field');
     expect(LESSON.every((k) => s.via[k] === 'gesture')).toBe(true);
-    expect(practiceView(s, true).instruction).toContain('All four steps done with gestures');
+    expect(practiceView(s, true).instruction).toContain('Practice complete using gesture controls');
   });
 
   it('mouse path: select → banish → undo completes, and the copy says gestures were NOT tested', () => {
@@ -28,7 +28,7 @@ describe('practice progression', () => {
     expect(LESSON.every((k) => s.via[k] === 'mouse')).toBe(true);
     const copy = practiceView(s, false).instruction;
     expect(copy).toMatch(/doesn't test your gestures/);
-    expect(copy).not.toMatch(/done with gestures/);
+    expect(copy).not.toMatch(/using gesture controls/);
   });
 
   it('mixed path is reported honestly (only the steps actually done by mouse are listed)', () => {

@@ -304,9 +304,10 @@ my own hand, because the defaults were only checked against synthetic hands.
    Restart and Exit. It SHALL never call the background (no close, bookmark
    or restore), never change the real score, history or tab count, and SHALL
    NOT start or retry the camera.
-2. Switching modes, Restart and the Pause button SHALL drop any hold or
-   pending release without an action, and SHALL disarm grabs and fist/palm
-   holds until a neutral hand is seen.
+2. Switching modes and Restart SHALL drop any hold or pending release
+   without an action, and SHALL disarm grabs and fist/palm holds until a
+   neutral hand is seen. Pause/Resume SHALL keep its original meaning but
+   SHALL preserve an existing disarm.
 3. Mouse and keyboard practice SHALL work without a camera, with
    input-specific copy that never claims a gesture was tested.
 4. While a ghost is held by the hand or dragged by the mouse, the footer

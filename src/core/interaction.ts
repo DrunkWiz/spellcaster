@@ -269,14 +269,15 @@ export function cancelHold(state: InteractionState): StepResult {
 }
 
 /**
- * Pause or resume from outside (the Pause button). A held ghost is dropped,
- * and gestures stay disarmed until a neutral hand is seen, so a fist or palm
- * held through the click can't undo or toggle again on resume.
+ * Pause or resume from outside (the Pause button). A held ghost is dropped.
+ * Normal pause/resume keeps its original meaning (a fresh dwell after resume
+ * counts), but an existing mode-switch disarm (needNeutral) is preserved, so
+ * switch → pause → resume stays disarmed until a neutral hand is seen.
  */
 export function setPaused(state: InteractionState, paused: boolean): StepResult {
   const dropped = paused ? cancelHold(state) : { state, events: [] };
   return {
-    state: { ...dropped.state, paused, poseHold: null, reticle: null, beamFrom: null, hoverId: null, needNeutral: true },
+    state: { ...dropped.state, paused, poseHold: null, reticle: null, beamFrom: null, hoverId: null, needNeutral: state.needNeutral },
     events: dropped.events,
   };
 }

@@ -104,8 +104,8 @@ single labelled practice ghost. It never starts on its own.
 - **Controls.** **Restart** starts over and **Exit practice** returns to your
   real tabs. Neither starts the camera if you chose the mouse. A reload always
   starts live.
-- **Switching is safe.** Switching modes (or using the Pause button) drops any
-  held ghost without acting. Gestures stay disarmed ("Relax your hand to
+- **Switching is safe.** Switching modes or restarting drops any held ghost
+  without acting, and the disarm survives Pause/Resume. Gestures stay disarmed ("Relax your hand to
   continue") until your hand is open and neutral, so a pinch or fist held
   across the switch can't act in the other mode.
 

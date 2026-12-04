@@ -116,7 +116,7 @@ export function practiceView(s: PracticeState, camera: boolean): PracticeView {
       const byMouse = LESSON.filter((k) => s.via[k] === 'mouse');
       const instruction =
         byMouse.length === 0
-          ? 'All four steps done with gestures. Restart to go again, or Exit practice to use real tabs.'
+          ? 'Practice complete using gesture controls. Restart to go again, or Exit practice to use real tabs.'
           : `Done. You used the mouse or keyboard for: ${byMouse.join(', ')}. That walks through the steps but doesn't test your gestures. With a camera, Restart and try them by hand.`;
       return { number: total, total, title: 'Complete', instruction };
     }

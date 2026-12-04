@@ -96,6 +96,6 @@ phase 3) before any visual polish. Commit and push to `main` after each phase.
 
 ## Phase 11: Practice mode and feedback
 
-- [x] 11.1 `core/practice.ts` (pure lesson, honest mouse/gesture record), `core/feedback.ts` (`focusFeedback`, `holdProgress`, `releaseProgress`), `resetForModeSwitch` and `needNeutral` gating (also on the Pause button). _Req 18_
+- [x] 11.1 `core/practice.ts` (pure lesson, honest mouse/gesture record), `core/feedback.ts` (`focusFeedback`, `holdProgress`, `releaseProgress`), `resetForModeSwitch` and `needNeutral` gating (Pause preserves an existing disarm). _Req 18_
 - [x] 11.2 Shell: Practice entry and bar, practice routing in `perform`/`performUndo` (never `send`), central footer focus, canvas hold ring, header meter. _Req 18_
 - [x] 11.3 Tests: `tests/core/practice.test.ts`, `tests/core/feedback.test.ts` (including mode-switch leak cases); `tests/browser/practice.e2e.ts` (mouse practice with real state unchanged, entry/restart/exit/reload/End, drag feedback, genuine fist-photo meter and no leak across switches, layout at 1024×600 and 1280×720). **Pending:** full Windows browser suite, the user's UI and video capture.

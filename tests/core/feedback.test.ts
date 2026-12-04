@@ -155,13 +155,22 @@ describe('resetForModeSwitch: nothing leaks across a mode switch', () => {
     expect(again.types).toEqual(['undo']);
   });
 
-  it('the Pause button also disarms: a fist held through pause → resume does not undo until neutral', async () => {
+  it('normal Pause/Resume keeps its meaning: a fist held through it dwells afresh and undoes once', async () => {
     const { setPaused } = await import('../../src/core/interaction');
     const fired = run(every(0, 700, fist)).s; // undo fired once
-    const paused = setPaused(fired, true).state;
-    const resumed = setPaused(paused, false).state;
-    expect(run(every(733, 2500, fist), resumed).types).toEqual([]);
-    expect(run([{ t: 733, lm: neutral() }, ...every(766, 1500, fist)], resumed).types).toEqual(['undo']);
+    const resumed = setPaused(setPaused(fired, true).state, false).state;
+    expect(resumed.needNeutral).toBe(false);
+    expect(run(every(733, 2500, fist), resumed).types).toEqual(['undo']);
+  });
+
+  it('mode switch → Pause → Resume stays disarmed (setPaused preserves needNeutral) until neutral', async () => {
+    const { setPaused } = await import('../../src/core/interaction');
+    const half = run(every(0, 400, fist)).s;
+    const switched = resetForModeSwitch(half);
+    const resumed = setPaused(setPaused(switched, true).state, false).state;
+    expect(resumed.needNeutral).toBe(true);
+    expect(run(every(433, 2500, fist), resumed).types).toEqual([]);
+    expect(run([{ t: 433, lm: neutral() }, ...every(466, 1200, fist)], resumed).types).toEqual(['undo']);
   });
 
   it('an open palm held across the switch does not toggle pause; pause state itself is kept', () => {

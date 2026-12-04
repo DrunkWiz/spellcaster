@@ -231,32 +231,31 @@ describe('hold progress and mode-switch safety on a GENUINE fist photo (still im
     expect(new Set(samples)).toEqual(new Set(['100']));
   });
 
-  it('a real banish while the fired fist is held is not undone; nor after entering or leaving practice', async () => {
+  it('normal pause/resume still lets a held fist undo once; a mode switch keeps it disarmed through pause/resume', async () => {
     // Pause tracking so the mouse banish happens without gesture input, then resume (held fist: already fired).
     await page.click('#btn-pause');
     await page.focus('#scene');
     for (let i = 0; i < 3 && (await page.textContent('#selection')) !== 'Selected: Fist A'; i++) await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Delete');
     await expect.poll(() => countTabs(h, 'Fist A')).toBe(0);
-    await page.click('#btn-pause'); // resume with the fist still held
-    await expect.poll(() => page.textContent('#status')).toBe('Relax your hand to continue');
-    await page.waitForTimeout(1500); // > 2× the 0.6 s dwell
-    expect(await countTabs(h, 'Fist A')).toBe(0); // Resume must not re-arm the held fist
-    // Banish another, then switch modes WITH the fist still held: nothing may leak.
+    await page.click('#btn-pause'); // normal resume: the still fist dwells afresh and undoes once
+    await expect.poll(() => countTabs(h, 'Fist A'), { timeout: 5000 }).toBe(1);
+    // Banish another while paused, then switch modes (still paused, fist held) and resume:
+    // the switch's disarm must survive Pause/Resume, so nothing may leak.
     await page.click('#btn-pause');
     await page.focus('#scene');
     for (let i = 0; i < 3 && (await page.textContent('#selection')) !== 'Selected: Fist B'; i++) await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Delete');
     await expect.poll(() => countTabs(h, 'Fist B')).toBe(0);
-    await page.click('#btn-pause');
     await page.click('#btn-practice'); // fist held across the switch
     await page.click('#btn-practice-exit'); // and back again
+    await page.click('#btn-pause'); // resume
     await expect.poll(() => page.textContent('#status')).toBe('Relax your hand to continue');
     await page.waitForTimeout(1500); // > 2× the 0.6 s dwell: a leak would have undone by now
     expect(await countTabs(h, 'Fist B')).toBe(0);
     expect(await page.isHidden('#hold-meter')).toBe(true);
-    expect(await countTabs(h, 'Fist A')).toBe(0);
-    expect(await page.textContent('#score-banished')).toBe('2');
+    expect(await countTabs(h, 'Fist A')).toBe(1);
+    expect(await page.textContent('#score-banished')).toBe('1');
   });
 
   it('in practice, the held fist cannot undo the practice ghost either (disarmed until neutral)', async () => {
@@ -295,6 +294,16 @@ for (const [w, hgt] of [
     afterAll(async () => h?.close());
 
     it('the bar sits between header and field, nothing overlaps, and the ghost is clickable', async () => {
+      // The field is laid out on the next animation frame after entry: wait for it, not a fixed delay.
+      await page.waitForFunction(
+        () => {
+          const bar = document.getElementById('practice-bar')!.getBoundingClientRect();
+          const y = Number((document.getElementById('scene')!.dataset.field ?? '').split(',')[1]);
+          return !document.getElementById('practice-bar')!.hidden && y >= bar.bottom;
+        },
+        null,
+        { timeout: 5000 },
+      );
       const bar = (await page.locator('#practice-bar').boundingBox()) as Box;
       const head = (await page.locator('.hud-top').boundingBox()) as Box;
       const foot = (await page.locator('.hud-bottom').boundingBox()) as Box;
